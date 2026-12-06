@@ -77,9 +77,12 @@ Report the full hash. If the two hashes differ, the push did **not** succeed —
 
 ## 5. Decisions recorded
 
-* **2026-12-06:** the M0 (`298c386`) and M1 (`4a89d86`) commits were pushed **unchanged** with the author email
-  that was configured at the time (the user's own address, which is also public on their GitHub profile).
-  The user chose not to rewrite history. All later commits use the GitHub noreply address.
+* **2026-12-06:** M0 and M1 were first pushed with the author email configured at the time (the user's
+  personal address). Later the same day the user approved a one-time rewrite (Option A): the author/committer
+  email of M0 and M1 was changed to the noreply address, which also re-parented the following workflow commit,
+  and `main` was pushed with `--force-with-lease`. New hashes: M0 `a5ca616`, M1 `3325496`, workflow `ec3f788`
+  (old: `298c386`, `4a89d86`, `fe4c1f3`). File contents, messages, names and dates are unchanged. This was an
+  approved exception to the "never force-push" rule. All later commits use the GitHub noreply address.
 * **2026-12-06:** the course handout `docs/PROJECT GUIDELINES.pdf` is published in the repository by the user's choice.
 * The setup files (`CLAUDE.md`, `MASTER_PROMPT.md`, `START_HERE.txt`, `.claude/skills/`) and the
   `Co-Authored-By: Claude` commit trailers are public, which documents the AI assistance. Confirm the

@@ -145,18 +145,40 @@ Evidence: `docs/evidence/m1_build.log`, `m1_tests.log`, `m1_asan.log`.
 | Item | Verified result |
 |---|---|
 | Local repo root | `QueryGuard_Claude_Setup/` (the parent `QueryGuard/` folder is not a repo) |
-| History | 2 commits: `298c386e6836c4a0d09c65caf555e6ccac8684b4` (M0), `4a89d86513b12cbcb005e4e16b4112d8c28d7163` (M1) |
+| History (before the email rewrite) | 2 commits: `298c386e6836c4a0d09c65caf555e6ccac8684b4` (M0), `4a89d86513b12cbcb005e4e16b4112d8c28d7163` (M1) |
 | GitHub CLI | `gh` 2.106.1 on Windows; `gh auth status` → logged in as **Raj2003-bubt** (keyring, scope `repo`); `gh api user --jq .login` → `Raj2003-bubt` |
 | Pre-push audit | no secrets in any commit (only false positives: the C identifier `token`); no generated/binary files except the course PDF; no email addresses in file contents |
 | Repository | `Raj2003-bubt/QueryGuard` did not exist → created **PUBLIC** with `gh repo create` |
 | Remote | `origin` = `https://github.com/Raj2003-bubt/QueryGuard.git`; `main` tracks `origin/main` |
 | Push | `git push -u origin main` (no force) → `* [new branch] main -> main`, exit 0 |
-| Verification | `git ls-remote origin refs/heads/main` = local `HEAD` = `4a89d86…7163`; GitHub API lists both commits on `main`; 97 files remote = 97 tracked locally; no generated files remote; page and raw README load **without authentication** (HTTP 200) |
+| Verification (at that time) | `git ls-remote origin refs/heads/main` = local `HEAD` = `4a89d86…7163`; GitHub API lists both commits on `main`; 97 files remote = 97 tracked locally; no generated files remote; page and raw README load **without authentication** (HTTP 200) |
 
 Decisions by the user (2026-12-06): push M0/M1 unchanged (their author email is in those two commits and is
-also public on their GitHub profile — no history rewrite); keep the course PDF in the public repo.
+also public on their GitHub profile — no history rewrite; superseded later the same day, see
+*Commit-email privacy rewrite* below); keep the course PDF in the public repo.
 Future commits use the repo-local noreply email `181756858+Raj2003-bubt@users.noreply.github.com`.
 Workflow: `CLAUDE.md` (mandatory rules), `docs/GITHUB_WORKFLOW.md` (procedure), `scripts/audit_repo.sh` (pre-commit audit).
+
+---
+
+## Commit-email privacy rewrite (2026-12-06) — user-approved (Option A), verified
+
+M0 and M1 carried the user's personal email. With the user's explicit approval, only their author/committer
+email was changed to `181756858+Raj2003-bubt@users.noreply.github.com`; the workflow commit was re-parented.
+Verified before the push: identical file trees, messages, names, dates and order; old email in 0 commits.
+Backup of the original history: `QueryGuard_history_backup_pre_email_rewrite.bundle` (outside the
+repository, never pushed; passed `git bundle verify`).
+
+| Commit | Old SHA | New SHA |
+|---|---|---|
+| M0 | `298c386e6836c4a0d09c65caf555e6ccac8684b4` | `a5ca616b72001bc819df20fbf89e118da55a2438` |
+| M1 | `4a89d86513b12cbcb005e4e16b4112d8c28d7163` | `33254966d1da3df9f8f98564a737bef5f4e7fc35` |
+| workflow | `fe4c1f3221da59e4eadfcc0121dccea6b64a26d9` | `ec3f788d9dc294b808dc746506228fc09e3163af` |
+
+Pushed with `git push --force-with-lease=refs/heads/main:fe4c1f3221da59e4eadfcc0121dccea6b64a26d9 origin main`;
+`git ls-remote` then returned `ec3f788d9dc294b808dc746506228fc09e3163af` and the GitHub API listed 3 commits,
+all with the noreply email and linked to Raj2003-bubt. Old commit URLs may stay viewable on GitHub until its
+caches expire (GitHub Support can purge them); copies cloned before the rewrite keep the old history.
 
 ### Readiness for M2 (awaiting the user's approval to start)
 Core is stable: no warnings, no conflicts, sanitizer-clean, 82 regression tests. M2 adds INSERT

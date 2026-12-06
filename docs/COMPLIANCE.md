@@ -54,7 +54,7 @@ Every "Met" row points at evidence that was actually produced. Evidence logs: `d
 | Deterministic exit codes | Met | 0/1/2/3/4, first error decides; asserted in every test |
 | Unsupported syntax reported honestly | Met | README "Not supported"; hint for JOIN/ORDER/... (`m1_x09`, `m1_x10`) |
 | Reproducible build + documented commands | Met | `Makefile`, `README.md`, `scripts/verify.sh` |
-| Working milestones preserved | Met | git commits per milestone (M0 `298c386`, M1) |
+| Working milestones preserved | Met | git commits per milestone (M0 `a5ca616`, M1 `3325496`; hashes after the email-privacy rewrite) |
 | Student exercises actually work | Met | all three exercises in `docs/EXERCISES.md` were dry-run on a temporary copy: A builds and shows `KEYWORD LIMIT`; B fails with 6 shift/reduce conflicts as described; C passes 84/84 |
 
 ## Open items
