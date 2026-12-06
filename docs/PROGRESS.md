@@ -138,7 +138,27 @@ Evidence: `docs/evidence/m1_build.log`, `m1_tests.log`, `m1_asan.log`.
 - Column numbers count bytes (multi-byte UTF-8 shifts later columns); a tab counts as 1 column.
 - Deep nesting tested to 300 parentheses; extreme depth is limited by Bison's default stack (10000).
 
-### Readiness for M2
+---
+
+## GitHub integration (2026-12-06) — DONE, verified
+
+| Item | Verified result |
+|---|---|
+| Local repo root | `QueryGuard_Claude_Setup/` (the parent `QueryGuard/` folder is not a repo) |
+| History | 2 commits: `298c386e6836c4a0d09c65caf555e6ccac8684b4` (M0), `4a89d86513b12cbcb005e4e16b4112d8c28d7163` (M1) |
+| GitHub CLI | `gh` 2.106.1 on Windows; `gh auth status` → logged in as **Raj2003-bubt** (keyring, scope `repo`); `gh api user --jq .login` → `Raj2003-bubt` |
+| Pre-push audit | no secrets in any commit (only false positives: the C identifier `token`); no generated/binary files except the course PDF; no email addresses in file contents |
+| Repository | `Raj2003-bubt/QueryGuard` did not exist → created **PUBLIC** with `gh repo create` |
+| Remote | `origin` = `https://github.com/Raj2003-bubt/QueryGuard.git`; `main` tracks `origin/main` |
+| Push | `git push -u origin main` (no force) → `* [new branch] main -> main`, exit 0 |
+| Verification | `git ls-remote origin refs/heads/main` = local `HEAD` = `4a89d86…7163`; GitHub API lists both commits on `main`; 97 files remote = 97 tracked locally; no generated files remote; page and raw README load **without authentication** (HTTP 200) |
+
+Decisions by the user (2026-12-06): push M0/M1 unchanged (their author email is in those two commits and is
+also public on their GitHub profile — no history rewrite); keep the course PDF in the public repo.
+Future commits use the repo-local noreply email `181756858+Raj2003-bubt@users.noreply.github.com`.
+Workflow: `CLAUDE.md` (mandatory rules), `docs/GITHUB_WORKFLOW.md` (procedure), `scripts/audit_repo.sh` (pre-commit audit).
+
+### Readiness for M2 (awaiting the user's approval to start)
 Core is stable: no warnings, no conflicts, sanitizer-clean, 82 regression tests. M2 adds INSERT
 (column list, VALUES arity, value types, duplicate columns), UPDATE ... SET (types, duplicates, WHERE),
 DELETE FROM ... [WHERE], and warnings for UPDATE/DELETE without WHERE (plan S4–S7).
