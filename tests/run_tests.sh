@@ -4,11 +4,13 @@
 #
 #  File tests: every tests/valid/*.sql and tests/invalid/*.sql starts with
 #      -- expect: <exit-code> [CATEGORY]      e.g.  -- expect: 2 SYNTAX
-#  and may also contain
-#      -- errors: <n>                          exact number of error lines
-#  A test passes only if the exit code matches, the first "error[...]" line
-#  has the expected CATEGORY (or no error at all when exit code is 0),
-#  and the error count matches when given.
+#  and may also contain these optional header lines:
+#      -- errors: <n>         exact number of "error[...]" lines
+#      -- warnings: <n>       exact number of "warning" lines
+#      -- at: <line>:<col>    location of the FIRST error
+#      -- contains: <text>    output must contain this text (may repeat)
+#  A test passes only if every stated expectation holds. When the exit code
+#  is 0, no error line may appear at all.
 #
 #  CLI tests below check stdin, options and input errors.
 #  Full output of every case is written to tests/last_run.log.
@@ -36,21 +38,30 @@ record() {
     } >> "$LOG"
     if [ "$ok" -eq 1 ]; then
         pass=$((pass + 1))
-        printf '  PASS  %-45s %s\n' "$name" "$detail"
+        printf '  PASS  %-48s %s\n' "$name" "$detail"
     else
         fail=$((fail + 1))
-        printf '  FAIL  %-45s %s\n' "$name" "$detail"
+        printf '  FAIL  %-48s %s\n' "$name" "$detail"
         echo "$output" | sed 's/^/        | /'
     fi
 }
 
-# check_result <name> <exp_code> <exp_cat|""> <exp_errors|""> <got_code> <output>
+# header <file> <key>  -> value of the first "-- key: value" line (trimmed)
+header() {
+    grep -m1 -E "^--[[:space:]]*$2:" "$1" | sed -E "s/^--[[:space:]]*$2:[[:space:]]*//; s/[[:space:]]+\$//"
+}
+
+# check_result <name> <exp_code> <exp_cat> <exp_errors> <exp_warnings> <exp_at>
+#              <contains-file-or-empty> <got_code> <output>
 check_result() {
-    local name="$1" exp_code="$2" exp_cat="$3" exp_errors="$4" code="$5" out="$6"
-    local ok=1 first_cat nerr detail
+    local name="$1" exp_code="$2" exp_cat="$3" exp_errors="$4" exp_warn="$5" exp_at="$6"
+    local contains_src="$7" code="$8" out="$9"
+    local ok=1 first_cat first_at nerr nwarn detail missing=""
 
     first_cat=$(echo "$out" | grep -m1 -o '^error\[[A-Z]*\]' | sed -E 's/^error\[([A-Z]*)\]$/\1/')
+    first_at=$(echo "$out" | grep -m1 '^error\[' | sed -nE 's/^error\[[A-Z]*\] line ([0-9]+), col ([0-9]+):.*/\1:\2/p')
     nerr=$(echo "$out" | grep -c '^error\[')
+    nwarn=$(echo "$out" | grep -c '^warning')
 
     [ "$code" = "$exp_code" ] || ok=0
     if [ "$exp_code" = "0" ]; then
@@ -58,13 +69,25 @@ check_result() {
     elif [ -n "$exp_cat" ]; then
         [ "$first_cat" = "$exp_cat" ] || ok=0
     fi
-    if [ -n "$exp_errors" ]; then
-        [ "$nerr" = "$exp_errors" ] || ok=0
+    [ -z "$exp_errors" ] || [ "$nerr" = "$exp_errors" ] || ok=0
+    [ -z "$exp_warn" ]   || [ "$nwarn" = "$exp_warn" ] || ok=0
+    [ -z "$exp_at" ]     || [ "$first_at" = "$exp_at" ] || ok=0
+    if [ -n "$contains_src" ]; then
+        while IFS= read -r text; do
+            [ -z "$text" ] && continue
+            if ! echo "$out" | grep -qF -- "$text"; then
+                ok=0
+                missing="$missing [missing: $text]"
+            fi
+        done < <(grep -E '^--[[:space:]]*contains:' "$contains_src" | sed -E 's/^--[[:space:]]*contains:[[:space:]]*//; s/[[:space:]]+$//')
     fi
 
     detail="exit=$code/$exp_code"
-    [ -n "$exp_cat" ] && detail="$detail cat=${first_cat:-none}/$exp_cat"
+    [ -n "$exp_cat" ]    && detail="$detail cat=${first_cat:-none}/$exp_cat"
+    [ -n "$exp_at" ]     && detail="$detail at=${first_at:-none}/$exp_at"
     [ -n "$exp_errors" ] && detail="$detail errors=$nerr/$exp_errors"
+    [ -n "$exp_warn" ]   && detail="$detail warnings=$nwarn/$exp_warn"
+    detail="$detail$missing"
     record "$name" "$ok" "$detail" "$out"
 }
 
@@ -76,42 +99,41 @@ for group in valid invalid; do
     for f in "$TEST_DIR/$group"/*.sql; do
         [ -e "$f" ] || continue
         name="$group/$(basename "$f")"
-        expect=$(grep -m1 -E '^--[[:space:]]*expect:' "$f" | sed -E 's/^--[[:space:]]*expect:[[:space:]]*//')
+        expect=$(header "$f" expect)
         if [ -z "$expect" ]; then
             record "$name" 0 "missing '-- expect:' header" ""
             continue
         fi
         exp_code=$(echo "$expect" | awk '{print $1}')
         exp_cat=$(echo "$expect" | awk '{print $2}')
-        exp_errors=$(grep -m1 -E '^--[[:space:]]*errors:' "$f" | sed -E 's/^--[[:space:]]*errors:[[:space:]]*//' | tr -d '[:space:]')
         out=$("$BIN" "$f" 2>&1)
         code=$?
-        check_result "$name" "$exp_code" "$exp_cat" "$exp_errors" "$code" "$out"
+        check_result "$name" "$exp_code" "$exp_cat" "$(header "$f" errors)" \
+                     "$(header "$f" warnings)" "$(header "$f" at)" "$f" "$code" "$out"
     done
 done
 
 # ---------------- command-line behaviour ----------------
 echo "[cli]"
-out=$(printf 'SELECT name FROM students;\n' | "$BIN" 2>&1); code=$?
-check_result "cli/stdin_valid" 0 "" "" "$code" "$out"
+# cli_case <name> <exp_code> <exp_cat> <stdin-text> [args...]
+cli_case() {
+    local name="$1" exp_code="$2" exp_cat="$3" input="$4" out code
+    shift 4
+    out=$(printf '%b' "$input" | "$BIN" "$@" 2>&1)
+    code=$?
+    check_result "cli/$name" "$exp_code" "$exp_cat" "" "" "" "" "$code" "$out"
+}
 
-out=$(printf 'SELECT name FROM students;\n' | "$BIN" - 2>&1); code=$?
-check_result "cli/stdin_dash" 0 "" "" "$code" "$out"
-
-out=$(printf 'SELECT * FROM students;\r\nselect id from courses;\r\n' | "$BIN" 2>&1); code=$?
-check_result "cli/crlf_line_endings" 0 "" "" "$code" "$out"
-
-out=$(printf '' | "$BIN" 2>&1); code=$?
-check_result "cli/empty_input" 4 USAGE "" "$code" "$out"
-
-out=$(printf -- '-- only a comment\n' | "$BIN" 2>&1); code=$?
-check_result "cli/comment_only_input" 4 USAGE "" "$code" "$out"
+cli_case stdin_valid          0 ""    'SELECT name FROM students;\n'
+cli_case stdin_dash           0 ""    'SELECT name FROM students;\n' -
+cli_case crlf_line_endings    0 ""    'SELECT * FROM students;\r\nselect id from courses\r\n  WHERE credits >= 3;\r\n'
+cli_case empty_input          4 USAGE ''
+cli_case comment_only_input   4 USAGE '-- only a comment\n'
+cli_case unknown_option       4 USAGE '' --bogus
+cli_case two_input_files      4 USAGE '' a.sql b.sql
 
 out=$("$BIN" "$TEST_DIR/no_such_file.sql" 2>&1); code=$?
-check_result "cli/missing_file" 4 USAGE "" "$code" "$out"
-
-out=$("$BIN" --bogus 2>&1); code=$?
-check_result "cli/unknown_option" 4 USAGE "" "$code" "$out"
+check_result "cli/missing_file" 4 USAGE "" "" "" "" "$code" "$out"
 
 out=$(printf 'SELECT name FROM students;\n' | "$BIN" --tokens 2>&1); code=$?
 ok=1
@@ -129,9 +151,54 @@ ok=1
 echo "$out" | grep -q 'ERROR *LEX_ERROR *@' || ok=0
 record "cli/tokens_error_reported_once" "$ok" "exit=$code errors=$nerr/1" "$out"
 
+out=$(printf "SELECT name FROM students WHERE age > 20 OR dept = 'CSE' AND NOT cgpa < 2.0;\n" | "$BIN" --ast 2>&1); code=$?
+ok=1
+[ "$code" = "0" ] || ok=0
+echo "$out" | grep -q '^AST of statement 1:' || ok=0
+echo "$out" | grep -qF -- '`-- OR' || ok=0           # OR is the root of the condition
+echo "$out" | grep -qF -- '`-- AND' || ok=0          # AND is nested below OR
+echo "$out" | grep -qF -- '`-- NOT' || ok=0
+echo "$out" | grep -qF -- 'COMPARE >  (1:37)' || ok=0  # operator location recorded
+record "cli/ast_tree_precedence" "$ok" "exit=$code, OR above AND above NOT" "$out"
+
+out=$("$BIN" --schema 2>&1); code=$?
+ok=1
+[ "$code" = "0" ] || ok=0
+echo "$out" | grep -qF 'students(id INTEGER, name TEXT, age INTEGER, cgpa DECIMAL, dept TEXT)' || ok=0
+echo "$out" | grep -qF 'courses(id INTEGER, title TEXT, credits INTEGER)' || ok=0
+echo "$out" | grep -qF 'enrollments(student_id INTEGER, course_id INTEGER, grade TEXT)' || ok=0
+record "cli/schema" "$ok" "exit=$code, 3 tables listed" "$out"
+
 out=$("$BIN" --version 2>&1); code=$?
 ok=0; [ "$code" = "0" ] && echo "$out" | grep -q '^QueryGuard ' && ok=1
 record "cli/version" "$ok" "exit=$code" "$out"
+
+# Deeply nested parentheses must neither crash nor overflow anything.
+deep=$(printf '(%.0s' $(seq 1 300))"age > 1"$(printf ')%.0s' $(seq 1 300))
+out=$(printf 'SELECT * FROM students WHERE %s;\n' "$deep" | "$BIN" 2>&1); code=$?
+check_result "cli/deep_nesting_300" 0 "" "" "" "" "" "$code" "$out"
+
+# A very long script: 2000 statements are all processed.
+out=$(for i in $(seq 1 2000); do echo "SELECT name FROM students WHERE id = $i;"; done | "$BIN" 2>&1); code=$?
+ok=0
+[ "$code" = "0" ] && echo "$out" | grep -qF 'Summary: 2000 statements (2000 valid, 0 invalid)' && ok=1
+record "cli/many_statements_2000" "$ok" "exit=$code" "$(echo "$out" | tail -n 2)"
+
+# ---------------- limits: exactly at the limit passes the lexer, one more fails ----------------
+id63=$(printf 'a%.0s' $(seq 1 63)); id64="${id63}a"
+cli_case ident_63_chars_accepted_by_lexer 3 SEMANTIC "SELECT $id63 FROM students;\n"   # lexes; unknown column
+cli_case ident_64_chars_too_long          1 LEXICAL  "SELECT $id64 FROM students;\n"
+s255=$(printf 'x%.0s' $(seq 1 255)); s256="${s255}x"
+cli_case string_255_chars_ok   0 ""      "SELECT id FROM students WHERE name = '$s255';\n"
+cli_case string_256_chars_long 1 LEXICAL "SELECT id FROM students WHERE name = '$s256';\n"
+
+# Input size: exactly 1 MiB is accepted, one byte more is rejected.
+stmt='SELECT id FROM students;'
+pad=$(( (1 << 20) - ${#stmt} ))
+out=$( { printf '%s' "$stmt"; head -c "$pad" /dev/zero | tr '\0' ' '; } | "$BIN" 2>&1 ); code=$?
+check_result "cli/input_exactly_1MiB" 0 "" "" "" "" "" "$code" "$(echo "$out" | tail -n 2)"
+out=$( { printf '%s' "$stmt"; head -c "$((pad + 1))" /dev/zero | tr '\0' ' '; } | "$BIN" 2>&1 ); code=$?
+check_result "cli/input_over_1MiB" 4 USAGE "" "" "" "" "$code" "$out"
 
 # ---------------- summary ----------------
 total=$((pass + fail))

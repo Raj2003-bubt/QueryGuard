@@ -1,0 +1,92 @@
+# m1 test run — 2026-12-06 20:54:58 +06
+$ make test
+bash tests/run_tests.sh ./queryguard
+QueryGuard tests using ./queryguard
+[valid]
+  PASS  valid/m0_01_select_star.sql                      exit=0/0
+  PASS  valid/m0_02_mixed_case_keywords.sql              exit=0/0
+  PASS  valid/m0_03_multi_statement_comments.sql         exit=0/0
+  PASS  valid/m1_01_where_integer_compare.sql            exit=0/0
+  PASS  valid/m1_02_all_comparison_operators.sql         exit=0/0
+  PASS  valid/m1_03_text_comparisons.sql                 exit=0/0
+  PASS  valid/m1_04_numeric_types_mix.sql                exit=0/0
+  PASS  valid/m1_05_logical_precedence.sql               exit=0/0
+  PASS  valid/m1_06_signed_and_decimal_literals.sql      exit=0/0
+  PASS  valid/m1_07_case_insensitive_names.sql           exit=0/0
+  PASS  valid/m1_08_literal_on_left_side.sql             exit=0/0
+  PASS  valid/m1_09_duplicate_column_warning.sql         exit=0/0 warnings=1/1
+  PASS  valid/m1_10_constant_condition_warning.sql       exit=0/0 warnings=2/2
+  PASS  valid/m1_11_free_formatting.sql                  exit=0/0
+  PASS  valid/m1_12_select_star_expansion.sql            exit=0/0
+  PASS  valid/m1_13_special_chars_inside_strings.sql     exit=0/0
+  PASS  valid/m1_14_no_final_newline.sql                 exit=0/0
+[invalid]
+  PASS  invalid/m0_01_lex_invalid_char.sql               exit=1/1 cat=LEXICAL/LEXICAL
+  PASS  invalid/m0_02_lex_unterminated_string.sql        exit=1/1 cat=LEXICAL/LEXICAL
+  PASS  invalid/m0_03_lex_malformed_number.sql           exit=1/1 cat=LEXICAL/LEXICAL
+  PASS  invalid/m0_04_syntax_missing_from.sql            exit=2/2 cat=SYNTAX/SYNTAX
+  PASS  invalid/m0_05_syntax_missing_semicolon.sql       exit=2/2 cat=SYNTAX/SYNTAX
+  PASS  invalid/m0_06_syntax_trailing_junk.sql           exit=2/2 cat=SYNTAX/SYNTAX
+  PASS  invalid/m0_07_syntax_recovery_two_errors.sql     exit=2/2 cat=SYNTAX/SYNTAX errors=2/2
+  PASS  invalid/m0_08_lex_non_ascii_char.sql             exit=1/1 cat=LEXICAL/LEXICAL errors=1/1
+  PASS  invalid/m1_l01_lone_exclamation.sql              exit=1/1 cat=LEXICAL/LEXICAL at=5:34/5:34 errors=1/1
+  PASS  invalid/m1_l02_lexical_error_then_recovery.sql   exit=1/1 cat=LEXICAL/LEXICAL errors=1/1
+  PASS  invalid/m1_l03_decimal_without_fraction.sql      exit=1/1 cat=LEXICAL/LEXICAL at=5:38/5:38 errors=1/1
+  PASS  invalid/m1_l04_unterminated_string_recovery.sql  exit=1/1 cat=LEXICAL/LEXICAL at=6:37/6:37 errors=1/1
+  PASS  invalid/m1_s01_unknown_table_suggestion.sql      exit=3/3 cat=SEMANTIC/SEMANTIC at=6:15/6:15 errors=1/1
+  PASS  invalid/m1_s02_unknown_table_no_cascade.sql      exit=3/3 cat=SEMANTIC/SEMANTIC errors=1/1
+  PASS  invalid/m1_s03_unknown_column_select.sql         exit=3/3 cat=SEMANTIC/SEMANTIC at=6:14/6:14 errors=1/1
+  PASS  invalid/m1_s04_column_of_other_table.sql         exit=3/3 cat=SEMANTIC/SEMANTIC at=5:33/5:33 errors=1/1
+  PASS  invalid/m1_s05_type_text_vs_integer.sql          exit=3/3 cat=SEMANTIC/SEMANTIC at=5:36/5:36 errors=1/1
+  PASS  invalid/m1_s06_type_integer_vs_string.sql        exit=3/3 cat=SEMANTIC/SEMANTIC errors=1/1
+  PASS  invalid/m1_s07_type_column_vs_column.sql         exit=3/3 cat=SEMANTIC/SEMANTIC errors=1/1
+  PASS  invalid/m1_s08_type_mismatch_literals.sql        exit=3/3 cat=SEMANTIC/SEMANTIC errors=2/2 warnings=0/0
+  PASS  invalid/m1_s09_three_errors_one_statement.sql    exit=3/3 cat=SEMANTIC/SEMANTIC errors=3/3
+  PASS  invalid/m1_s10_errors_in_nested_condition.sql    exit=3/3 cat=SEMANTIC/SEMANTIC errors=2/2
+  PASS  invalid/m1_s11_unknown_column_not_type_checked.sql exit=3/3 cat=SEMANTIC/SEMANTIC errors=1/1
+  PASS  invalid/m1_s12_first_error_decides_exit.sql      exit=3/3 cat=SEMANTIC/SEMANTIC errors=2/2
+  PASS  invalid/m1_s13_syntax_error_first.sql            exit=2/2 cat=SYNTAX/SYNTAX errors=2/2
+  PASS  invalid/m1_x01_where_without_condition.sql       exit=2/2 cat=SYNTAX/SYNTAX at=4:29/4:29
+  PASS  invalid/m1_x02_missing_right_operand.sql         exit=2/2 cat=SYNTAX/SYNTAX at=4:36/4:36
+  PASS  invalid/m1_x03_double_equals.sql                 exit=2/2 cat=SYNTAX/SYNTAX at=3:35/3:35
+  PASS  invalid/m1_x04_unbalanced_open_paren.sql         exit=2/2 cat=SYNTAX/SYNTAX at=4:38/4:38
+  PASS  invalid/m1_x05_extra_close_paren.sql             exit=2/2 cat=SYNTAX/SYNTAX at=4:37/4:37
+  PASS  invalid/m1_x06_and_without_right_side.sql        exit=2/2 cat=SYNTAX/SYNTAX at=3:41/3:41
+  PASS  invalid/m1_x07_bare_column_as_condition.sql      exit=2/2 cat=SYNTAX/SYNTAX at=4:33/4:33
+  PASS  invalid/m1_x08_chained_comparison.sql            exit=2/2 cat=SYNTAX/SYNTAX at=4:39/4:39
+  PASS  invalid/m1_x09_unsupported_order_by.sql          exit=2/2 cat=SYNTAX/SYNTAX at=5:27/5:27
+  PASS  invalid/m1_x10_unsupported_join.sql              exit=2/2 cat=SYNTAX/SYNTAX
+  PASS  invalid/m1_x11_two_tables_with_comma.sql         exit=2/2 cat=SYNTAX/SYNTAX
+  PASS  invalid/m1_x12_star_mixed_with_columns.sql       exit=2/2 cat=SYNTAX/SYNTAX
+  PASS  invalid/m1_x13_missing_table_name.sql            exit=2/2 cat=SYNTAX/SYNTAX
+  PASS  invalid/m1_x14_keyword_used_as_column.sql        exit=2/2 cat=SYNTAX/SYNTAX
+  PASS  invalid/m1_x15_not_after_operand.sql             exit=2/2 cat=SYNTAX/SYNTAX
+  PASS  invalid/m1_x16_empty_parentheses.sql             exit=2/2 cat=SYNTAX/SYNTAX
+  PASS  invalid/m1_x17_empty_statement.sql               exit=2/2 cat=SYNTAX/SYNTAX errors=1/1
+  PASS  invalid/m1_x18_operator_without_left_side.sql    exit=2/2 cat=SYNTAX/SYNTAX
+  PASS  invalid/m1_x19_junk_inside_condition.sql         exit=2/2 cat=SYNTAX/SYNTAX
+[cli]
+  PASS  cli/stdin_valid                                  exit=0/0
+  PASS  cli/stdin_dash                                   exit=0/0
+  PASS  cli/crlf_line_endings                            exit=0/0
+  PASS  cli/empty_input                                  exit=4/4 cat=USAGE/USAGE
+  PASS  cli/comment_only_input                           exit=4/4 cat=USAGE/USAGE
+  PASS  cli/unknown_option                               exit=4/4 cat=USAGE/USAGE
+  PASS  cli/two_input_files                              exit=4/4 cat=USAGE/USAGE
+  PASS  cli/missing_file                                 exit=4/4 cat=USAGE/USAGE
+  PASS  cli/tokens_table                                 exit=0, table rows present
+  PASS  cli/tokens_error_reported_once                   exit=1 errors=1/1
+  PASS  cli/ast_tree_precedence                          exit=0, OR above AND above NOT
+  PASS  cli/schema                                       exit=0, 3 tables listed
+  PASS  cli/version                                      exit=0
+  PASS  cli/deep_nesting_300                             exit=0/0
+  PASS  cli/many_statements_2000                         exit=0
+  PASS  cli/ident_63_chars_accepted_by_lexer             exit=3/3 cat=SEMANTIC/SEMANTIC
+  PASS  cli/ident_64_chars_too_long                      exit=1/1 cat=LEXICAL/LEXICAL
+  PASS  cli/string_255_chars_ok                          exit=0/0
+  PASS  cli/string_256_chars_long                        exit=1/1 cat=LEXICAL/LEXICAL
+  PASS  cli/input_exactly_1MiB                           exit=0/0
+  PASS  cli/input_over_1MiB                              exit=4/4 cat=USAGE/USAGE
+
+RESULT: 82/82 passed, 0 failed   (full output: tests/last_run.log)
+make test exit status: 0

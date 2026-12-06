@@ -21,7 +21,7 @@ LDFLAGS   :=
 LDLIBS    :=
 
 # Hand-written C modules (add new modules here, e.g. ast.c schema.c semantic.c)
-C_MODULES := main diag
+C_MODULES := main diag ast schema semantic
 
 HEADERS   := $(wildcard $(SRC_DIR)/*.h)
 GEN_C     := $(BUILD_DIR)/parser.tab.c $(BUILD_DIR)/lex.yy.c

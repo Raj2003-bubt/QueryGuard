@@ -124,9 +124,21 @@ NOT                     { return NOT; }
                           return STR_LIT;
                         }
 '([^'\n]|'')*           {
+                          /* If the bad string swallowed a ';', give the rest back to the
+                           * scanner (yyless) so the parser can still recover at that ';'
+                           * and check the following statements. The token has no '\n',
+                           * so only the column needs to be moved back. */
+                          char *semi = strchr(yytext, ';');
+
                           diag_error(DIAG_LEXICAL, yylloc.first_line, yylloc.first_column,
                                      "unterminated string literal");
                           diag_hint("close the string with ' on the same line");
+                          if (semi != NULL) {
+                              int keep = (int)(semi - yytext);
+
+                              cur_col -= (int)yyleng - keep;
+                              yyless(keep);
+                          }
                           return LEX_ERROR;
                         }
 \"[^"\n]*\"?            {

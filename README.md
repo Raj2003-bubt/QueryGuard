@@ -2,10 +2,11 @@
 
 Compiler Design Lab project: a compiler **front end** for a small SQL subset, built with
 **Flex** (lexical analysis), **Bison** (syntax analysis) and **C** (semantic analysis).
-It validates SQL; it does not execute it or connect to any database.
+It validates SQL against a predefined schema; it does **not** execute SQL or connect to a database.
 
-> Status: **Milestone M0** — build system, complete lexer, skeleton SELECT grammar, CLI and tests.
-> See `docs/PROGRESS.md` for verified results and `docs/STAGE0_PLAN.md` for the full design.
+> Status: **Milestone M1** — SELECT with WHERE, AST, schema/symbol table, semantic checks.
+> INSERT / UPDATE / DELETE arrive in M2. Verified results: `docs/PROGRESS.md`.
+> Requirement-to-evidence audit: `docs/COMPLIANCE.md`. Design: `docs/STAGE0_PLAN.md`.
 
 ## Build and run (Linux or WSL Ubuntu)
 
@@ -13,34 +14,88 @@ It validates SQL; it does not execute it or connect to any database.
 sudo apt-get install -y build-essential flex bison   # once
 make                    # flex + bison + gcc  ->  ./queryguard
 make test               # regression tests
-make asan               # tests again under AddressSanitizer + UBSan
+make asan               # same tests under AddressSanitizer + UBSan + LeakSanitizer
+bash scripts/verify.sh m1   # all of the above, with evidence logs in docs/evidence/
 make clean
 ```
 From Windows PowerShell, run the same commands through WSL, e.g.
 `wsl -d Ubuntu --cd /mnt/c/Users/hp/Desktop/QueryGuard/QueryGuard_Claude_Setup -- make test`.
 
 ```bash
-./queryguard tests/valid/m0_01_select_star.sql
-echo "SELECT name, cgpa FROM students;" | ./queryguard
-echo "SELECT name FROM students;" | ./queryguard --tokens
+./queryguard file.sql                 # check a script
+echo "SELECT name FROM students WHERE cgpa >= 3.5;" | ./queryguard   # or stdin
+./queryguard --tokens file.sql        # also print the token table
+./queryguard --ast file.sql           # also print each statement's syntax tree
+./queryguard --schema                 # print the predefined schema
+```
+
+Example:
+```
+$ echo "SELECT name, gpa FROM students WHERE dept = 3;" | ./queryguard
+error[SEMANTIC] line 1, col 14: unknown column 'gpa' in table 'students'
+  hint: did you mean 'cgpa'?
+error[SEMANTIC] line 1, col 43: type mismatch: cannot compare column 'dept' (TEXT) with INTEGER literal 3
+  hint: INTEGER/DECIMAL compare with numbers (no quotes); TEXT compares with 'quoted strings'
+[stmt 1] line 1: SELECT -> INVALID (2 semantic errors)
+
+Summary: 1 statement (0 valid, 1 invalid), 2 errors, 0 warnings -> INVALID
 ```
 
 ## Exit status
 | Code | Meaning |
 |---|---|
-| 0 | all statements valid |
-| 1 | lexical error |
-| 2 | syntax error |
-| 3 | semantic error |
-| 4 | usage / input error (bad option, missing file, empty input) |
+| 0 | all statements valid (warnings allowed) |
+| 1 | the first error is lexical |
+| 2 | the first error is a syntax error |
+| 3 | the first error is semantic |
+| 4 | usage / input error (bad option, missing file, empty input, input > 1 MiB) |
+
+## Supported SQL (M1)
+
+```
+SELECT * | column {, column} FROM table [WHERE condition] ;
+condition  := comparison | condition AND condition | condition OR condition
+            | NOT condition | ( condition )
+comparison := operand op operand        op: =  <>  !=  <  >  <=  >=
+operand    := column | integer | decimal | 'string'
+```
+* Keywords are case-insensitive; table/column names are matched case-insensitively.
+* Precedence: `NOT` > `AND` > `OR`; AND and OR group left-to-right. Parentheses override.
+* Several statements per input, each ending with `;`. `-- comments` are ignored.
+* Strings use single quotes; `''` inside a string is an escaped quote.
+* Numbers may carry a leading minus written directly before the digits (`-5`, `-0.5`).
+
+**Not supported** (reported as errors, never silently accepted): INSERT/UPDATE/DELETE (until M2),
+JOIN, ORDER BY, GROUP BY, LIMIT, DISTINCT, aliases (AS), NULL / IS NULL, LIKE, IN, BETWEEN,
+arithmetic, functions, sub-queries, chained comparisons (`1 < a < 5`), DDL (CREATE/DROP),
+double-quoted strings, and empty statements (`;;`).
+
+## Predefined schema
+```
+students    (id INTEGER, name TEXT, age INTEGER, cgpa DECIMAL, dept TEXT)
+courses     (id INTEGER, title TEXT, credits INTEGER)
+enrollments (student_id INTEGER, course_id INTEGER, grade TEXT)
+```
+
+## What is checked
+| Phase | Checks |
+|---|---|
+| Lexical (Flex) | invalid characters, unterminated strings, malformed numbers (`12abc`), double-quoted text, identifiers > 63 chars, strings > 255 chars, non-ASCII outside strings |
+| Syntax (Bison) | statement structure, missing/extra tokens, parentheses, operator precedence; reports what was expected; recovers at `;` and continues |
+| Semantic (C) | unknown table, unknown column (with "did you mean" hints), comparison type compatibility (numbers with numbers, TEXT with TEXT) |
+| Warnings | column selected twice, condition comparing two constants |
 
 ## Project layout
 ```
-src/lexer.l      Flex scanner: tokens, locations, lexical errors
-src/parser.y     Bison grammar (LALR(1)), error recovery
-src/diag.[ch]    diagnostics and exit codes
-src/frontend.h   interface between main.c and the generated scanner/parser
-src/main.c       command-line driver
-tests/           valid/ and invalid/ .sql cases + run_tests.sh
-docs/            plan, progress log, evidence logs
+src/lexer.l        Flex scanner: tokens, locations, lexical errors, --tokens table
+src/parser.y       Bison grammar (LALR(1) + LAC), builds the AST, error recovery
+src/ast.[ch]       AST node types, constructors, destructors, tree printer
+src/schema.[ch]    predefined schema = symbol table; case-insensitive look-up, suggestions
+src/semantic.[ch]  semantic analysis of each statement; report for valid statements
+src/diag.[ch]      uniform diagnostics; first error category = exit code
+src/frontend.h     interface between main.c and the generated scanner/parser
+src/main.c         command-line driver
+tests/             valid/ and invalid/ .sql cases (with expectations) + run_tests.sh
+scripts/verify.sh  clean build + warnings/conflicts + tests + sanitizers, saves evidence
+docs/              plan, progress log, compliance audit, exercises, evidence logs
 ```

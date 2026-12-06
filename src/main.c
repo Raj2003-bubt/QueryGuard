@@ -12,10 +12,16 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "ast.h"
 #include "diag.h"
 #include "frontend.h"
+#include "schema.h"
+#include "semantic.h"
 
-#define QG_VERSION "0.1.0-m0"
+#define QG_VERSION "0.2.0-m1"
+
+static int show_ast    = 0;   /* --ast  */
+static int valid_count = 0;   /* statements that passed every check */
 
 static void print_usage(FILE *out)
 {
@@ -25,6 +31,8 @@ static void print_usage(FILE *out)
           "\n"
           "Options:\n"
           "  --tokens    print the token table before checking\n"
+          "  --ast       print the abstract syntax tree of each statement\n"
+          "  --schema    print the predefined schema and exit\n"
           "  --version   print version and exit\n"
           "  --help      print this help and exit\n"
           "\n"
@@ -52,6 +60,8 @@ static char *read_all(FILE *in, const char *name, size_t *out_len)
             char *bigger;
 
             if (cap >= (size_t)QG_MAX_INPUT_BYTES) {
+                if (fgetc(in) == EOF && !ferror(in))
+                    break;          /* exactly at the limit: still accepted */
                 diag_error(DIAG_USAGE, 0, 0, "input '%s' is larger than %ld bytes",
                            name, (long)QG_MAX_INPUT_BYTES);
                 free(buf);
@@ -81,6 +91,32 @@ static char *read_all(FILE *in, const char *name, size_t *out_len)
     return buf;
 }
 
+/*
+ * Phase 3 driver: the parser calls this for every statement whose syntax is
+ * correct. We optionally print its AST, run the semantic analyzer, report the
+ * result, and free the tree.
+ */
+void driver_handle_statement(Stmt *stmt)
+{
+    int errors;
+
+    if (show_ast) {
+        stmt_print_tree(stdout, stmt);
+        putchar('\n');
+    }
+
+    errors = semantic_check(stmt);
+    if (errors == 0) {
+        valid_count++;
+        semantic_print_summary(stdout, stmt);
+    } else {
+        printf("[stmt %d] line %d: %s -> INVALID (%d semantic error%s)\n",
+               stmt->number, stmt->loc.line, stmt_kind_name(stmt->kind),
+               errors, errors == 1 ? "" : "s");
+    }
+    stmt_free(stmt);
+}
+
 int main(int argc, char **argv)
 {
     const char *path = NULL;
@@ -93,6 +129,11 @@ int main(int argc, char **argv)
     for (i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--tokens") == 0) {
             show_tokens = 1;
+        } else if (strcmp(argv[i], "--ast") == 0) {
+            show_ast = 1;
+        } else if (strcmp(argv[i], "--schema") == 0) {
+            schema_print(stdout);
+            return 0;
         } else if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
             print_usage(stdout);
             return 0;
@@ -137,7 +178,8 @@ int main(int argc, char **argv)
         putchar('\n');
     }
 
-    /* Phases 1+2: the parser pulls tokens from the lexer on demand. */
+    /* Phases 1-3: the parser pulls tokens from the lexer on demand and hands
+     * each complete statement to driver_handle_statement() for semantic checks. */
     lexer_begin(source, source_len);
     yyparse();
     lexer_end();
@@ -147,8 +189,8 @@ int main(int argc, char **argv)
     if (statements == 0 && diag_error_count() == 0)
         diag_error(DIAG_USAGE, 0, 0, "no SQL statements found in '%s'", path);
 
-    printf("\nSummary: %d statement%s, %d error%s, %d warning%s -> %s\n",
-           statements, statements == 1 ? "" : "s",
+    printf("\nSummary: %d statement%s (%d valid, %d invalid), %d error%s, %d warning%s -> %s\n",
+           statements, statements == 1 ? "" : "s", valid_count, statements - valid_count,
            diag_error_count(), diag_error_count() == 1 ? "" : "s",
            diag_warning_count(), diag_warning_count() == 1 ? "" : "s",
            diag_error_count() == 0 ? "VALID" : "INVALID");

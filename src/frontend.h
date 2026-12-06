@@ -9,6 +9,8 @@
 #include <stddef.h>
 #include <stdio.h>
 
+#include "ast.h"
+
 /* Limits enforced by the lexer and the input reader (reported, never overflowed). */
 #define QG_MAX_IDENT_LEN   63          /* characters in an identifier          */
 #define QG_MAX_STRING_LEN  255         /* characters inside a string literal   */
@@ -25,5 +27,9 @@ int         lexer_print_tokens(const char *text, size_t len, FILE *out); /* --to
 /* ---- parser.y ---- */
 int yyparse(void);
 int parser_statement_count(void);                      /* statements seen (valid or not) */
+
+/* ---- main.c: called by the parser for every syntactically complete statement.
+ *      Runs semantic analysis, prints the report and frees the AST. ---- */
+void driver_handle_statement(Stmt *stmt);
 
 #endif /* QG_FRONTEND_H */

@@ -82,6 +82,63 @@ Evidence: `docs/evidence/m0_build.log`, `m0_tests.log`, `m0_asan.log`.
 Repository initialised (`main` branch, local only, `core.fileMode=false`, `core.autocrlf=false`).
 M0 checkpoint committed after the user configured their own git identity (Claude did not set or invent one).
 
-### Next steps (M1)
-AST (`ast.[ch]`), schema (`schema.[ch]`), semantic pass (`semantic.[ch]`); `WHERE` with comparisons;
-checks S1 unknown table, S2 unknown column, S3 comparison type compatibility; `--ast`; semantic test cases.
+---
+
+## M1 — SELECT, WHERE, AST, schema, semantic analysis (2026-12-06) — DONE, verified
+
+### What was added
+| Path | Purpose |
+|---|---|
+| `src/ast.[ch]` | AST: `Stmt`, `Expr` (column, literal, compare, AND/OR/NOT), `IdentList`; constructors, `stmt_free`, inline and tree printers |
+| `src/schema.[ch]` | predefined schema = symbol table (3 tables, 11 columns, INTEGER/DECIMAL/TEXT); case-insensitive look-up; edit-distance "did you mean" |
+| `src/semantic.[ch]` | S1 unknown table, S2 unknown column, S3 comparison type compatibility; W1 duplicate column, W2 constant condition; report for valid statements |
+| `src/parser.y` | `SELECT */cols FROM t [WHERE cond]`; AND/OR/NOT/parentheses with precedence; typed `%union`; `%destructor` for every heap type; LAC for exact "expecting" lists; hint for unsupported SQL words |
+| `src/lexer.l` | unterminated string gives back a swallowed `;` (`yyless`) so recovery continues |
+| `src/main.c` | `--ast`, `--schema`; driver hook `driver_handle_statement`; valid/invalid counts; exact-1 MiB input accepted |
+| `tests/run_tests.sh` | new assertions: `-- at: L:C`, `-- warnings: N`, `-- contains: text`; CLI, limit and stress tests |
+| `tests/valid` `tests/invalid` | +14 valid, +36 invalid M1 cases (13 semantic, 19 syntax, 4 lexical) |
+| `scripts/verify.sh` | replaces `verify_m0.sh`; counts warnings/conflicts; writes `docs/evidence/<label>_*.log` |
+| `docs/COMPLIANCE.md`, `docs/EXERCISES.md` | requirement-to-evidence audit; one hands-on exercise per member |
+
+Plan deviation (documented): AND/OR/NOT and parentheses were planned for M2 but are done in M1, because
+they belong to WHERE and add no conflicts.
+
+### Verified results (observed, WSL Ubuntu 24.04; `bash scripts/verify.sh m1`)
+| Check | Result |
+|---|---|
+| Clean build | exit 0, **0 warnings** (`-Wall -Wextra -Wpedantic -Wshadow -Wstrict-prototypes`) |
+| Grammar | **0 conflicts** (`%expect 0`); 29 productions, 12 non-terminals, 45 LALR states (`build/parser.output`) |
+| `make test` | **82/82 passed** — 17 valid files, 44 invalid files, 21 CLI tests |
+| `make asan` (ASan + UBSan + LSan) | **82/82 passed, no sanitizer reports** |
+| Test-runner self-check | 4 deliberately wrong expectations planted in a copy → exactly those 4 FAIL (runner does catch errors) |
+| README example | compared byte-for-byte with real output: identical |
+| Student exercises | all 3 dry-run on temporary copies; work as documented (see below) |
+Evidence: `docs/evidence/m1_build.log`, `m1_tests.log`, `m1_asan.log`.
+
+### Problems found and fixed during M1
+1. "expecting" lists were incomplete (e.g. `ORDER BY` said `expecting ';'` though `WHERE` is also valid) —
+   caused by LALR default reductions; fixed with `%define parse.lac full`; exact messages now asserted in tests.
+2. An unterminated string swallowed the following `;`, so the next statement was lost — fixed with `yyless`
+   (test `m1_l04` shows statement 2 is still checked).
+3. Input of exactly 1 MiB was rejected (off-by-one) — fixed; boundary tests at 1 MiB and 1 MiB + 1.
+4. `%right NOT` would be flagged by `bison -Wall` as useless associativity — changed to `%precedence NOT`.
+5. Exercise C first used a table name (`teachers`) that existing tests use as an *unknown* table — renamed
+   to `departments`; the clash is kept as a bonus question.
+6. Two hand-computed expectations of mine were wrong before running (an AST column, an exercise column) —
+   recounted from the SQL text, not copied from program output.
+
+### Known limitations after M1
+- INSERT / UPDATE / DELETE not implemented yet (M2) — currently syntax errors.
+- Not supported (documented, rejected with an error): JOIN, ORDER BY, GROUP BY, LIMIT, DISTINCT, AS, NULL,
+  IS NULL, LIKE, IN, BETWEEN, arithmetic, functions, sub-queries, chained comparisons, empty statements `;;`.
+- A minus sign must touch the digits (`-5`); `- 5` is a lexical error (no arithmetic in the language).
+- Numeric literals are not range-checked (no evaluation); `99999999999999999999` is an INTEGER literal.
+- After a lexical or syntax error the rest of that statement is skipped, so further mistakes in the
+  *same* statement are not reported (later statements are).
+- Column numbers count bytes (multi-byte UTF-8 shifts later columns); a tab counts as 1 column.
+- Deep nesting tested to 300 parentheses; extreme depth is limited by Bison's default stack (10000).
+
+### Readiness for M2
+Core is stable: no warnings, no conflicts, sanitizer-clean, 82 regression tests. M2 adds INSERT
+(column list, VALUES arity, value types, duplicate columns), UPDATE ... SET (types, duplicates, WHERE),
+DELETE FROM ... [WHERE], and warnings for UPDATE/DELETE without WHERE (plan S4–S7).
