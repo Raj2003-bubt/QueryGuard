@@ -3,6 +3,7 @@
 #  Build inside Linux / WSL Ubuntu:   make        (build)
 #                                     make test   (regression tests)
 #                                     make asan   (tests under AddressSanitizer + UBSan)
+#                                     make qa     (each sanitizer alone, robustness, coverage)
 #                                     make clean  (remove generated files)
 #  Tools can be overridden:  make FLEX=/path/flex BISON=/path/bison CC=gcc-13
 # =====================================================================
@@ -28,7 +29,7 @@ GEN_C     := $(BUILD_DIR)/parser.tab.c $(BUILD_DIR)/lex.yy.c
 GEN_H     := $(BUILD_DIR)/parser.tab.h
 OBJS      := $(C_MODULES:%=$(BUILD_DIR)/%.o) $(BUILD_DIR)/parser.tab.o $(BUILD_DIR)/lex.yy.o
 
-.PHONY: all clean test asan versions help
+.PHONY: all clean test asan qa versions help
 
 all: $(TARGET)
 
@@ -73,6 +74,10 @@ asan:
 	UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1:exitcode=99 \
 	        bash tests/run_tests.sh ./queryguard-asan
 
+# Extra QA: each sanitizer separately, robustness inputs, gcov coverage (see scripts/qa.sh).
+qa:
+	bash scripts/qa.sh qa
+
 versions:
 	@$(FLEX) --version | head -n 1
 	@$(BISON) --version | head -n 1
@@ -80,7 +85,7 @@ versions:
 	@$(MAKE) --version | head -n 1
 
 clean:
-	rm -rf build build-asan queryguard queryguard-asan tests/last_run.log
+	rm -rf build build-asan build-qa-* queryguard queryguard-asan tests/last_run.log
 
 help:
-	@echo "Targets: all (default), test, asan, versions, clean"
+	@echo "Targets: all (default), test, asan, qa, versions, clean"

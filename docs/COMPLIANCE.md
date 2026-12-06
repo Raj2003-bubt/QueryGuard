@@ -1,8 +1,10 @@
 # QueryGuard — Guideline Compliance Audit
 
-Source of requirements: `docs/PROJECT GUIDELINES.pdf` (both pages). Status as of **Milestone M2, 2026-12-06**.
-Every "Met" row points at evidence that was actually produced. Evidence logs: `docs/evidence/m2_*.log`
-(regenerate with `bash scripts/verify.sh m2` in WSL/Linux; M0/M1 logs are kept for history).
+Source of requirements: `docs/PROJECT GUIDELINES.pdf` (both pages). Status as of **Milestone M3, 2026-12-07**.
+Every "Met" row points at evidence that was actually produced. Evidence logs: `docs/evidence/m3_*.log`
+(regenerate with `bash scripts/verify.sh m3` and `bash scripts/qa.sh m3` in WSL/Linux; M0–M2 logs are kept
+for history). Full test evidence: `docs/TEST_REPORT.md`; every test with expected and actual result:
+`docs/TEST_MATRIX.md`.
 
 ## Mandatory requirements (PDF §2)
 
@@ -15,16 +17,16 @@ Every "Met" row points at evidence that was actually produced. Evidence logs: `d
 | R3 | ≥ 5 meaningful token categories | Met — **7** | KEYWORD, IDENTIFIER, INTEGER, DECIMAL, STRING, OPERATOR, DELIMITER (`lexer.l` header; `--tokens` output; test `cli/tokens_table`) |
 | R3 | ≥ 5 meaningful grammar productions | Met — **43** productions, 20 non-terminals, 78 LALR states | `src/parser.y`; Bison report `build/parser.output` (rules 1–43) |
 | R4 | ≥ 3 functional features beyond printing tokens | Met — **10** | see feature table below |
-| R5 | Useful results for valid input | Met | per-statement report: table, typed columns, fully-parenthesised condition, comparisons checked; for INSERT/UPDATE each value with its column type, omitted columns, "every row is affected" (tests `valid/m1_*`, `valid/m2_*` with `-- contains:` assertions) |
-| R5 | Informative messages for invalid input | Met | `error[CATEGORY] line L, col C: message` + hints; exact locations asserted by `-- at:` in 50 tests |
-| R6 | Demonstrate ≥ 5 valid and ≥ 5 invalid cases | Met — **27 valid, 78 invalid** test files, plus 23 command-line tests | `docs/evidence/m2_tests.log`: 128/128 passed |
-| R7 | Build and run with Flex, Bison and GCC | Met | `docs/evidence/m2_build.log`: flex 2.6.4, GNU Bison 3.8.2, GNU gcc 13.3.0, GNU Make 4.3 in WSL Ubuntu 24.04; 0 warnings, 0 conflicts |
+| R5 | Useful results for valid input | Met | per-statement report: table, typed columns, fully-parenthesised condition, comparisons checked; for INSERT/UPDATE each value with its column type, omitted columns, "every row is affected" (tests `valid/m1_*`, `valid/m2_*`, `valid/m3_*` with `-- contains:` assertions) |
+| R5 | Informative messages for invalid input | Met | `error[CATEGORY] line L, col C: message` + hints; exact locations asserted by `-- at:` in 65 tests |
+| R6 | Demonstrate ≥ 5 valid and ≥ 5 invalid cases | Met — **31 valid, 93 invalid** test files (14 lexical, 46 syntax, 33 semantic), plus 31 command-line tests | `docs/evidence/m3_tests.log`: 155/155 passed; per-test table `docs/TEST_MATRIX.md` |
+| R7 | Build and run with Flex, Bison and GCC | Met | `docs/evidence/m3_build.log`: flex 2.6.4, GNU Bison 3.8.2, GNU gcc 13.3.0, GNU Make 4.3 in WSL Ubuntu 24.04; 0 warnings, 0 conflicts |
 
 ## Important instructions (PDF §4)
 
 | Instruction | Status | Evidence / action |
 |---|---|---|
-| Not a token-recognition-only program | Met | lexical → syntax (AST) → semantic pipeline; semantic tests `invalid/m1_s*`, `invalid/m2_s*` |
+| Not a token-recognition-only program | Met | lexical → syntax (AST) → semantic pipeline; semantic tests `invalid/m1_s*`, `invalid/m2_s*`, `invalid/m3_s*` |
 | All three members participate in design, coding, testing, demonstration | **Group responsibility** | `docs/EXERCISES.md` gives each member hands-on tasks. Contributions must be recorded truthfully by the group — Claude does not record or invent them. |
 | No copied implementations / misrepresented contributions | **Group responsibility** | Code written for this project in this repository (git history). Confirm the instructor's AI-assistance policy and disclose AI assistance as required. |
 | Every member can explain tokens, grammar, integration, functionality | **Group responsibility** | `docs/EXERCISES.md`; viva Q&A planned for M4 |
@@ -34,8 +36,8 @@ Every "Met" row points at evidence that was actually produced. Evidence logs: `d
 | # | Feature | Where | Tests |
 |---|---|---|---|
 | F1 | Token table with category, position and lexeme (`--tokens`) | `lexer.l: lexer_print_tokens` | `cli/tokens_table`, `cli/tokens_error_reported_once` |
-| F2 | Syntax validation with exact "expecting ..." messages (LAC) and line/column | `parser.y` | `invalid/m1_x*`, `invalid/m2_x*`, `invalid/m0_04..07` |
-| F3 | Error recovery: continues after a bad statement, reports all of them | `parser.y: error ';'`, `lexer.l` yyless | `m0_07`, `m1_l02`, `m1_l04`, `m1_s12`, `m1_x17`, `m2_x13`, `m2_l01`, `m2_l02` |
+| F2 | Syntax validation with exact "expecting ..." messages (LAC) and line/column | `parser.y` | `invalid/m1_x*`, `invalid/m2_x*`, `invalid/m3_x*`, `invalid/m0_04..07` |
+| F3 | Error recovery: continues after a bad statement, reports all of them | `parser.y: error ';'`, `lexer.l` yyless | `m0_07`, `m1_l02`, `m1_l04`, `m1_s12`, `m1_x17`, `m2_x13`, `m2_l01`, `m2_l02`, `m3_l04`, `m3_x05` |
 | F4 | Name resolution against the schema (unknown table / column) with suggestions | `semantic.c`, `schema.c` | `invalid/m1_s01..04`, `m1_s11`, `m2_s01`, `m2_s02`, `m2_s08`, `m2_s12`, `m2_s13`, `m2_s15` |
 | F5 | Type checking of comparisons (INTEGER/DECIMAL vs TEXT) | `semantic.c: check_comparison` | `invalid/m1_s05..10`, `valid/m1_04` |
 | F6 | AST construction and tree display (`--ast`) showing operator precedence | `ast.c`, `parser.y` | `cli/ast_tree_precedence`, `cli/ast_insert_update_delete`, `valid/m1_05` |
@@ -50,15 +52,17 @@ Every "Met" row points at evidence that was actually produced. Evidence logs: `d
 |---|---|---|
 | Genuine Flex/Bison/C engine, no substitute parser, no hard-coded output | Met | all validation in `src/`; README example verified against real output |
 | Grammar conflict-free | Met | `%expect 0` (build fails on any conflict); 0 conflicts in `build/parser.output` |
-| Zero compiler warnings | Met | `-Wall -Wextra -Wpedantic -Wshadow -Wstrict-prototypes`; 0 warnings in `m2_build.log` |
-| Memory safety / no leaks | Met (for all tested inputs) | `make asan`: 128/128 under ASan+UBSan+LSan, no reports (`m2_asan.log`); Bison `%destructor` frees discarded values |
+| Zero compiler warnings | Met | `-Wall -Wextra -Wpedantic -Wshadow -Wstrict-prototypes`; 0 warnings in `m3_build.log` |
+| Memory safety / no leaks | Met (for all tested inputs) | `make asan`: 155/155 under ASan+UBSan+LSan, no reports (`m3_asan.log`); each sanitizer alone 155/155 with 0 reports, each proved active by a canary (`m3_sanitizers.log`); Bison `%destructor` frees discarded values |
+| Robustness on unexpected input | Met (crash-freedom only) | 27,156 generated inputs under ASan+UBSan+LSan: 0 crashes, hangs or reports, exit codes always 0–4 (`m3_robustness.log`); 16,564 of them were inputs without any SQL statement — disclosed in `TEST_REPORT.md` §12 |
+| Test evidence measured, not estimated | Met | gcov line coverage of the 7 source files 89.44 %–100 %, each cross-checked (`m3_coverage.log`); test runner proved to catch planted mistakes (`m3_runner_selfcheck.log`); `docs/TEST_REPORT.md` |
 | Bounded input | Met | 1 MiB input limit, identifier ≤ 63, string ≤ 255 — boundary tests `cli/input_*`, `cli/ident_*`, `cli/string_*` |
 | Deterministic exit codes | Met | 0/1/2/3/4, first error decides; asserted in every test |
 | Unsupported syntax reported honestly | Met | README "Not supported"; hint for JOIN/ORDER/NULL/... (`m1_x09`, `m1_x10`, `m2_x06`) |
-| Reproducible build + documented commands | Met | `Makefile`, `README.md`, `scripts/verify.sh` |
-| Working milestones preserved | Met | git commits per milestone (M0 `a5ca616`, M1 `3325496`, then M2; hashes after the email-privacy rewrite) |
+| Reproducible build + documented commands | Met | `Makefile`, `README.md`, `scripts/verify.sh`, `scripts/qa.sh`, `scripts/test_matrix.sh` |
+| Working milestones preserved | Met | git commits per milestone (M0 `a5ca616`, M1 `3325496`, M2 `942bc7e`, then M3; hashes after the email-privacy rewrite); all 128 M0–M2 tests still pass unchanged |
 | Student exercises actually work | Met | all three exercises in `docs/EXERCISES.md` were dry-run again after M2 on a temporary copy: A builds and shows `KEYWORD LIMIT` (128/128 still pass); B fails with 6 shift/reduce conflicts in 3 states as described; C passes 130/130 with the correct `-- at:` answer; the bonus breaks exactly the 3 tests named |
 
 ## Open items
 * Confirm with the instructor: topic uniqueness, AI-assistance policy.
-* M4: grammar/token reference document, demo script, viva Q&A.
+* M4 (awaiting approval): grammar/token reference document, demo script, viva Q&A.

@@ -4,8 +4,9 @@ Compiler Design Lab project: a compiler **front end** for a small SQL subset, bu
 **Flex** (lexical analysis), **Bison** (syntax analysis) and **C** (semantic analysis).
 It validates SQL against a predefined schema; it does **not** execute SQL or connect to a database.
 
-> Status: **Milestone M2** — SELECT, INSERT, UPDATE and DELETE with AST, schema/symbol table
-> and semantic checks. Verified results: `docs/PROGRESS.md`.
+> Status: **Milestone M3** — SELECT, INSERT, UPDATE and DELETE with AST, schema/symbol table
+> and semantic checks; 155 regression tests, sanitizer- and coverage-checked.
+> Test report: `docs/TEST_REPORT.md`; every test: `docs/TEST_MATRIX.md`. Progress: `docs/PROGRESS.md`.
 > Requirement-to-evidence audit: `docs/COMPLIANCE.md`. Design: `docs/STAGE0_PLAN.md`.
 
 ## Build and run (Linux or WSL Ubuntu)
@@ -15,7 +16,8 @@ sudo apt-get install -y build-essential flex bison   # once
 make                    # flex + bison + gcc  ->  ./queryguard
 make test               # regression tests
 make asan               # same tests under AddressSanitizer + UBSan + LeakSanitizer
-bash scripts/verify.sh m2   # all of the above, with evidence logs in docs/evidence/
+bash scripts/verify.sh m3   # all of the above, with evidence logs in docs/evidence/
+make qa                 # each sanitizer alone, robustness inputs, gcov coverage (~15 min)
 make clean
 ```
 From Windows PowerShell, run the same commands through WSL, e.g.
@@ -129,5 +131,8 @@ src/frontend.h     interface between main.c and the generated scanner/parser
 src/main.c         command-line driver
 tests/             valid/ and invalid/ .sql cases (with expectations) + run_tests.sh
 scripts/verify.sh  clean build + warnings/conflicts + tests + sanitizers, saves evidence
-docs/              plan, progress log, compliance audit, exercises, evidence logs
+scripts/qa.sh      each sanitizer alone, robustness inputs, gcov coverage, saves evidence
+scripts/test_matrix.sh      regenerates docs/TEST_MATRIX.md from a fresh run
+scripts/runner_selfcheck.sh proves the test runner catches wrong expectations
+docs/              plan, progress log, compliance audit, test report + matrix, exercises, evidence logs
 ```

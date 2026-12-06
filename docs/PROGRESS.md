@@ -233,6 +233,58 @@ Evidence: `docs/evidence/m2_build.log`, `m2_tests.log`, `m2_asan.log`.
 - Other M1 limitations unchanged: after a lexical or syntax error the rest of that statement is skipped;
   columns count bytes; a tab counts as 1 column.
 
-### Next (needs the user's approval): M3 — evidence
+### Next: M3 — evidence (approved by the user on 2026-12-06 after the M2 push)
 Test report (`TEST_REPORT.md`) from the observed runs, then M4 handover documents (grammar reference,
 demo script, viva Q&A).
+
+---
+
+## M3 — Comprehensive testing and technical test report (2026-12-07) — DONE, verified
+
+No compiler source file changed in M3 (`src/` is identical to M2); M3 adds tests, test tooling and documents.
+
+### What was added
+| Path | Purpose |
+|---|---|
+| `tests/valid`, `tests/invalid` | +4 valid, +15 invalid edge cases (4 lexical, 7 syntax, 4 semantic): comments/line breaks inside DML, `''''` and non-ASCII strings, `NOT NOT`, `!=`, warnings with exit 0, `12abc`/`"dq"`/`- 5` in DML, keyword as table name, empty `()`, missing `;` at end of input, three-statement recovery, keyword-prefixed identifiers, unknown column + value count, mixed results counted |
+| `tests/run_tests.sh` | +8 CLI tests: `--help`/`-h`, `--tokens --ast` together, no AST after a syntax error, NUL byte, directory as input, whitespace-only input, CRLF in DML, 2100 DML statements |
+| `scripts/qa.sh` (`make qa`) | each sanitizer alone + canaries; robustness (27,156 generated inputs); gcov coverage with per-file cross-check; stages can be run alone |
+| `scripts/runner_selfcheck.sh` | proves the test runner reports planted wrong expectations |
+| `scripts/test_matrix.sh` | generates `docs/TEST_MATRIX.md` (all 155 tests) from a fresh run |
+| `docs/TEST_REPORT.md`, `docs/TEST_MATRIX.md` | technical test report and per-test matrix |
+| `Makefile`, `.gitignore` | `qa` target; `build-qa-*`, `*.gcda/*.gcno/*.gcov` ignored and cleaned |
+
+### Verified results (observed, WSL Ubuntu 24.04)
+| Check | Result | Evidence |
+|---|---|---|
+| `bash scripts/verify.sh m3` | build exit 0, **0 warnings, 0 conflicts**; `make test` **155/155**; `make asan` **155/155**, no sanitizer reports | `m3_build.log`, `m3_tests.log`, `m3_asan.log` |
+| `scripts/qa.sh m3` — sanitizers alone | 3 canaries detected; ASan 155/155, UBSan 155/155, LSan 155/155; 0 reports | `m3_sanitizers.log` |
+| `scripts/qa.sh m3` — robustness | 27,156 runs, 0 failures; exit 4 = 16,564 (16,539 are prefixes holding only header comments — disclosed in the report), 2 = 8,315, 1 = 1,628, 3 = 414, 0 = 235 | `m3_robustness.log` |
+| `scripts/qa.sh m3 coverage` | lines: ast.c 95.83 %, diag.c 90.38 %, lexer.l 89.44 %, main.c 95.00 %, parser.y 100 %, schema.c 97.33 %, semantic.c 98.55 %; 7 of 7 cross-checked | `m3_coverage.log` |
+| `scripts/runner_selfcheck.sh m3` | exactly the 4 planted mistakes reported (151/155 on the planted copy) | `m3_runner_selfcheck.log` |
+| `scripts/test_matrix.sh m3` | 155 tests in the matrix, 155 PASS, same as the runner | `docs/TEST_MATRIX.md` |
+Full QA run (all three stages): 15 min 26 s.
+
+### Problems found and fixed during M3
+1. **Coverage summary defect (test tooling).** The first `qa.sh` run reported `semantic.c: 82.48 % of 1849`
+   lines — gcov's grand total, wrongly attached to the last file by the summary parser. Fixed: each
+   `File '…'` record is read separately, the grand total is printed on its own line, and every file's
+   line figure is cross-checked by recounting the annotated `.gcov` output (a file that cannot be
+   cross-checked is reported as UNAVAILABLE and fails the stage). The first corrected run did exactly
+   that — 0 of 7 verified, because gcov was run from the build directory and could not find the
+   sources — and was fixed by running gcov from the project root. Original logs of the first run:
+   `docs/evidence/archive/m3_qa_run1_2026-12-07_0013/` (unchanged; its sanitizer and robustness logs
+   are byte-identical to `m3_sanitizers.log` / `m3_robustness.log`).
+2. One hand-computed expectation (`m3_x04`, end of input at 8:1, not 7:1) was recounted from the file
+   before the first run. All 27 new tests passed on their first run; no compiler bug was found.
+3. A claim in the first draft of the test report ("41 syntax tests with `-- at:`") was checked against
+   the files and corrected to 31 before publishing.
+
+### Known limitations after M3
+- Compiler limitations unchanged (see M2 above and README "Not supported").
+- Testing: one platform (WSL 2, GCC 13); no valgrind / static analyser / coverage-guided fuzzer (none
+  installed); robustness checks crash-freedom and exit codes, not message correctness; out-of-memory
+  paths untested (no fault injection). Details: `docs/TEST_REPORT.md` §12, §15.
+
+### Next (needs the user's approval): M4 — handover
+Grammar/token reference (`GRAMMAR.md`), 3–5 minute demo script, viva Q&A, final guideline audit.

@@ -184,6 +184,57 @@ for kw in INSERT INTO VALUES UPDATE SET DELETE; do
 done
 record "cli/tokens_dml_keywords" "$ok" "exit=$code, 6 DML keywords" "$out"
 
+# ---------------- M3: more command-line and input edge cases ----------------
+# --help and -h print the usage text and exit 0.
+out=$("$BIN" --help 2>&1); code=$?
+out2=$("$BIN" -h 2>&1); code2=$?
+ok=1
+[ "$code" = "0" ] && [ "$code2" = "0" ] || ok=0
+echo "$out"  | grep -q '^Usage: queryguard' || ok=0
+[ "$out" = "$out2" ] || ok=0
+record "cli/help_and_h" "$ok" "exit=$code/$code2, same usage text" "$out"
+
+# --tokens and --ast together: token table first, then the tree, then the report.
+out=$(printf "DELETE FROM courses WHERE id = 1;\n" | "$BIN" --tokens --ast 2>&1); code=$?
+ok=1
+[ "$code" = "0" ] || ok=0
+echo "$out" | grep -q 'KEYWORD *DELETE' || ok=0
+echo "$out" | grep -q '^AST of statement 1:' || ok=0
+echo "$out" | grep -qF '[stmt 1] line 1: DELETE -> VALID' || ok=0
+record "cli/tokens_and_ast_together" "$ok" "exit=$code, both outputs" "$out"
+
+# No tree is printed for a statement with a syntax error (it never becomes an AST).
+out=$(printf "DELETE students;\n" | "$BIN" --ast 2>&1); code=$?
+ok=1
+[ "$code" = "2" ] || ok=0
+echo "$out" | grep -q 'AST of statement' && ok=0
+record "cli/ast_not_built_on_syntax_error" "$ok" "exit=$code/2, no tree" "$out"
+
+# A NUL byte in the input is one lexical error, reported with its code.
+out=$(printf 'SELECT \000 name FROM students;\n' | "$BIN" 2>&1); code=$?
+ok=1
+[ "$code" = "1" ] || ok=0
+echo "$out" | grep -qF 'error[LEXICAL] line 1, col 8: invalid byte 0x00' || ok=0
+[ "$(echo "$out" | grep -c '^error\[')" = "1" ] || ok=0
+record "cli/nul_byte_in_input" "$ok" "exit=$code/1, 1 error at 1:8" "$out"
+
+# A directory is not a readable SQL file: usage/input error.
+out=$("$BIN" "$TEST_DIR" 2>&1); code=$?
+check_result "cli/directory_as_input" 4 USAGE "" "" "" "" "$code" "$out"
+
+cli_case whitespace_only_input 4 USAGE '  \n\t \n\n'
+cli_case dml_crlf_line_endings 0 ""    "INSERT INTO courses VALUES (1, 'a', 2);\r\nDELETE FROM courses\r\n  WHERE id = 1;\r\n"
+
+# A long script of INSERT / UPDATE / DELETE statements: all processed, nothing leaks (see make asan).
+out=$(for i in $(seq 1 700); do
+        echo "INSERT INTO students VALUES ($i, 'S$i', 20, 3.5, 'CSE');"
+        echo "UPDATE students SET cgpa = 3.75, dept = 'EEE' WHERE id = $i;"
+        echo "DELETE FROM enrollments WHERE student_id = $i AND grade = 'F';"
+      done | "$BIN" 2>&1); code=$?
+ok=0
+[ "$code" = "0" ] && echo "$out" | grep -qF 'Summary: 2100 statements (2100 valid, 0 invalid), 0 errors, 0 warnings -> VALID' && ok=1
+record "cli/many_dml_statements_2100" "$ok" "exit=$code" "$(echo "$out" | tail -n 2)"
+
 out=$("$BIN" --schema 2>&1); code=$?
 ok=1
 [ "$code" = "0" ] || ok=0

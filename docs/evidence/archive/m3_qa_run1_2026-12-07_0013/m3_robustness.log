@@ -1,0 +1,9 @@
+# m3 robustness runs (ASan + UBSan + LSan) — 2026-12-06 23:59:22 +06
+== A. every test file cut off after every byte (0 .. size)
+   124 files, 25232 bytes -> prefixes checked
+== B. 1500 pseudo-random token soups (seed 2026)
+== C. 300 inputs of random bytes 0-255 (seed 7), 1-400 bytes each
+
+runs: 27156, failures: 0
+exit-code distribution: 4=16564 3=414 2=8315 1=1628 0=235
+robustness overall: PASS
