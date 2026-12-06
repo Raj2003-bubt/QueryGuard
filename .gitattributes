@@ -1,0 +1,4 @@
+# Keep LF line endings everywhere: shell scripts and the Makefile break with CRLF in WSL/Linux.
+* text=auto eol=lf
+*.pdf binary
+*.zip binary

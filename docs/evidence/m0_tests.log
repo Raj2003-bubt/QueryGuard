@@ -1,0 +1,31 @@
+# M0 test run — 2026-12-06 20:30:38 +06
+$ make test
+bash tests/run_tests.sh ./queryguard
+QueryGuard tests using ./queryguard
+[valid]
+  PASS  valid/m0_01_select_star.sql                   exit=0/0
+  PASS  valid/m0_02_mixed_case_keywords.sql           exit=0/0
+  PASS  valid/m0_03_multi_statement_comments.sql      exit=0/0
+[invalid]
+  PASS  invalid/m0_01_lex_invalid_char.sql            exit=1/1 cat=LEXICAL/LEXICAL
+  PASS  invalid/m0_02_lex_unterminated_string.sql     exit=1/1 cat=LEXICAL/LEXICAL
+  PASS  invalid/m0_03_lex_malformed_number.sql        exit=1/1 cat=LEXICAL/LEXICAL
+  PASS  invalid/m0_04_syntax_missing_from.sql         exit=2/2 cat=SYNTAX/SYNTAX
+  PASS  invalid/m0_05_syntax_missing_semicolon.sql    exit=2/2 cat=SYNTAX/SYNTAX
+  PASS  invalid/m0_06_syntax_trailing_junk.sql        exit=2/2 cat=SYNTAX/SYNTAX
+  PASS  invalid/m0_07_syntax_recovery_two_errors.sql  exit=2/2 cat=SYNTAX/SYNTAX errors=2/2
+  PASS  invalid/m0_08_lex_non_ascii_char.sql          exit=1/1 cat=LEXICAL/LEXICAL errors=1/1
+[cli]
+  PASS  cli/stdin_valid                               exit=0/0
+  PASS  cli/stdin_dash                                exit=0/0
+  PASS  cli/crlf_line_endings                         exit=0/0
+  PASS  cli/empty_input                               exit=4/4 cat=USAGE/USAGE
+  PASS  cli/comment_only_input                        exit=4/4 cat=USAGE/USAGE
+  PASS  cli/missing_file                              exit=4/4 cat=USAGE/USAGE
+  PASS  cli/unknown_option                            exit=4/4 cat=USAGE/USAGE
+  PASS  cli/tokens_table                              exit=0, table rows present
+  PASS  cli/tokens_error_reported_once                exit=1 errors=1/1
+  PASS  cli/version                                   exit=0
+
+RESULT: 21/21 passed, 0 failed   (full output: tests/last_run.log)
+make test exit status: 0

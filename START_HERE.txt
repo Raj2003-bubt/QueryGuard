@@ -1,0 +1,6 @@
+1. Extract this ZIP into a new dedicated QueryGuard folder. Preserve the hidden .claude folder.
+2. Open Claude Desktop > Code > Local, select that folder. Or run `claude` from that folder in a terminal.
+3. Use Plan mode first if available, then switch to an editing mode after reviewing the plan.
+4. Paste: Read CLAUDE.md and MASTER_PROMPT.md fully. Read both pages of docs/PROJECT GUIDELINES.pdf and inspect my local toolchain. Follow the master prompt, starting with Stage 0. Use the supplied project skills, and build/test the CLI before any GUI.
+5. Approve only necessary file/terminal actions. Confirm topic uniqueness and AI assistance rules with the instructor. Work through the student tasks yourself with your group.
+6. This setup kit contains instructions and the guideline, not the implemented compiler. No code has been built or tested by this kit.
