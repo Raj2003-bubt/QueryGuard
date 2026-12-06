@@ -4,8 +4,8 @@ Compiler Design Lab project: a compiler **front end** for a small SQL subset, bu
 **Flex** (lexical analysis), **Bison** (syntax analysis) and **C** (semantic analysis).
 It validates SQL against a predefined schema; it does **not** execute SQL or connect to a database.
 
-> Status: **Milestone M1** — SELECT with WHERE, AST, schema/symbol table, semantic checks.
-> INSERT / UPDATE / DELETE arrive in M2. Verified results: `docs/PROGRESS.md`.
+> Status: **Milestone M2** — SELECT, INSERT, UPDATE and DELETE with AST, schema/symbol table
+> and semantic checks. Verified results: `docs/PROGRESS.md`.
 > Requirement-to-evidence audit: `docs/COMPLIANCE.md`. Design: `docs/STAGE0_PLAN.md`.
 
 ## Build and run (Linux or WSL Ubuntu)
@@ -15,7 +15,7 @@ sudo apt-get install -y build-essential flex bison   # once
 make                    # flex + bison + gcc  ->  ./queryguard
 make test               # regression tests
 make asan               # same tests under AddressSanitizer + UBSan + LeakSanitizer
-bash scripts/verify.sh m1   # all of the above, with evidence logs in docs/evidence/
+bash scripts/verify.sh m2   # all of the above, with evidence logs in docs/evidence/
 make clean
 ```
 From Windows PowerShell, run the same commands through WSL, e.g.
@@ -41,6 +41,31 @@ error[SEMANTIC] line 1, col 43: type mismatch: cannot compare column 'dept' (TEX
 Summary: 1 statement (0 valid, 1 invalid), 2 errors, 0 warnings -> INVALID
 ```
 
+Example with INSERT, UPDATE and DELETE (`script.sql`):
+```
+INSERT INTO courses (id, title) VALUES (5, 'Compilers', 3);
+UPDATE students SET cgpa = 3.9 WHERE id = 1;
+DELETE FROM enrollments;
+```
+```
+$ ./queryguard script.sql
+error[SEMANTIC] line 1, col 33: INSERT has 3 values but 2 target columns
+  hint: give exactly one value for each listed column
+[stmt 1] line 1: INSERT -> INVALID (1 semantic error)
+[stmt 2] line 2: UPDATE -> VALID
+    table   : students
+    set     : cgpa DECIMAL <- 3.9
+    where   : id = 1
+    checked : 1 comparison, all types compatible
+warning line 3, col 1: DELETE without WHERE affects every row of table 'enrollments'
+  hint: add a WHERE condition to limit which rows are deleted
+[stmt 3] line 3: DELETE -> VALID
+    table   : enrollments
+    where   : (none) - every row is affected
+
+Summary: 3 statements (2 valid, 1 invalid), 1 error, 1 warning -> INVALID
+```
+
 ## Exit status
 | Code | Meaning |
 |---|---|
@@ -50,10 +75,15 @@ Summary: 1 statement (0 valid, 1 invalid), 2 errors, 0 warnings -> INVALID
 | 3 | the first error is semantic |
 | 4 | usage / input error (bad option, missing file, empty input, input > 1 MiB) |
 
-## Supported SQL (M1)
+## Supported SQL (M2)
 
 ```
 SELECT * | column {, column} FROM table [WHERE condition] ;
+INSERT INTO table [( column {, column} )] VALUES ( literal {, literal} ) ;
+UPDATE table SET column = literal {, column = literal} [WHERE condition] ;
+DELETE FROM table [WHERE condition] ;
+literal    := integer | decimal | 'string'
+
 condition  := comparison | condition AND condition | condition OR condition
             | NOT condition | ( condition )
 comparison := operand op operand        op: =  <>  !=  <  >  <=  >=
@@ -64,9 +94,11 @@ operand    := column | integer | decimal | 'string'
 * Several statements per input, each ending with `;`. `-- comments` are ignored.
 * Strings use single quotes; `''` inside a string is an escaped quote.
 * Numbers may carry a leading minus written directly before the digits (`-5`, `-0.5`).
+* INSERT adds one row. Without a column list, VALUES must give every column in schema order;
+  with a list, exactly one value per listed column (the other columns are shown as "omitted").
 
-**Not supported** (reported as errors, never silently accepted): INSERT/UPDATE/DELETE (until M2),
-JOIN, ORDER BY, GROUP BY, LIMIT, DISTINCT, aliases (AS), NULL / IS NULL, LIKE, IN, BETWEEN,
+**Not supported** (reported as errors, never silently accepted): multi-row `VALUES (...), (...)`,
+`INSERT ... SELECT`, `DEFAULT`, column copies or arithmetic in SET (`SET a = b`, `a + 1`), JOIN, ORDER BY, GROUP BY, LIMIT, DISTINCT, aliases (AS), NULL / IS NULL, LIKE, IN, BETWEEN,
 arithmetic, functions, sub-queries, chained comparisons (`1 < a < 5`), DDL (CREATE/DROP),
 double-quoted strings, and empty statements (`;;`).
 
@@ -82,8 +114,8 @@ enrollments (student_id INTEGER, course_id INTEGER, grade TEXT)
 |---|---|
 | Lexical (Flex) | invalid characters, unterminated strings, malformed numbers (`12abc`), double-quoted text, identifiers > 63 chars, strings > 255 chars, non-ASCII outside strings |
 | Syntax (Bison) | statement structure, missing/extra tokens, parentheses, operator precedence; reports what was expected; recovers at `;` and continues |
-| Semantic (C) | unknown table, unknown column (with "did you mean" hints), comparison type compatibility (numbers with numbers, TEXT with TEXT) |
-| Warnings | column selected twice, condition comparing two constants |
+| Semantic (C) | unknown table, unknown column (with "did you mean" hints), comparison type compatibility (numbers with numbers, TEXT with TEXT); a stored value fits its column (INTEGER <- integer, DECIMAL <- integer or decimal, TEXT <- 'string'); INSERT gives one value per target column; a target column is not named twice (INSERT column list, SET list) |
+| Warnings | column selected twice, condition comparing two constants, UPDATE or DELETE without WHERE (changes every row) |
 
 ## Project layout
 ```

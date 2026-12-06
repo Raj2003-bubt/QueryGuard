@@ -1,14 +1,20 @@
 /*
  * semantic.h — semantic analysis of one parsed statement against the schema.
  *
- * Checks performed in M1 (SELECT):
- *   S1  the table exists
- *   S2  every column (SELECT list and WHERE) exists in that table
- *   S3  both sides of every comparison have compatible types
+ * Errors (make the statement invalid, exit code 3):
+ *   S1  the table exists                                      (all statements)
+ *   S2  every column exists in that table      (SELECT list, INSERT column list,
+ *                                               SET targets, WHERE)
+ *   S3  both sides of every comparison have compatible types (WHERE)
  *       (INTEGER/DECIMAL with each other, TEXT with TEXT)
- * Warnings (do not make a statement invalid):
+ *   S4  a stored value fits its column (INSERT, SET):
+ *       INTEGER <- integer; DECIMAL <- integer or decimal; TEXT <- 'string'
+ *   S5  INSERT gives exactly one value per target column
+ *   S6  a target column is not repeated (INSERT column list, SET list)
+ * Warnings (do not make a statement invalid, exit code stays 0):
  *   W1  a column is selected more than once
  *   W2  a comparison between two constants (does not depend on any column)
+ *   S7  UPDATE or DELETE without WHERE affects every row
  */
 #ifndef QG_SEMANTIC_H
 #define QG_SEMANTIC_H

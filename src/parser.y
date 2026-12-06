@@ -1,10 +1,12 @@
 /*
  * parser.y — QueryGuard syntax analyzer (Bison, LALR(1)).
  *
- * MILESTONE M1: SELECT statements with an optional WHERE condition.
+ * MILESTONE M2: the four statement types of the QueryGuard SQL subset.
  *     SELECT * | col {, col} FROM table [WHERE condition] ;
+ *     INSERT INTO table [( col {, col} )] VALUES ( literal {, literal} ) ;
+ *     UPDATE table SET col = literal {, col = literal} [WHERE condition] ;
+ *     DELETE FROM table [WHERE condition] ;
  *     condition: comparisons joined by AND / OR / NOT, with parentheses.
- * INSERT, UPDATE and DELETE are added in M2 (their keywords are already tokens).
  *
  * The parser checks only the FORM of each statement and builds an AST
  * (see ast.h). Each complete statement is handed to the driver
@@ -48,11 +50,13 @@ static int statement_count = 0;
 %expect 0
 
 %union {
-    char      *str;     /* identifier / literal text (heap copy made by the lexer) */
-    Expr      *expr;    /* WHERE condition sub-tree                                */
-    IdentList *idents;  /* column list                                             */
-    Stmt      *stmt;    /* complete statement                                      */
-    int        op;      /* CompareOp                                               */
+    char       *str;     /* identifier / literal text (heap copy made by the lexer) */
+    Expr       *expr;    /* WHERE condition sub-tree or one literal                 */
+    IdentList  *idents;  /* column list                                             */
+    ValueList  *values;  /* INSERT ... VALUES (...)                                 */
+    Assignment *assigns; /* UPDATE ... SET col = literal, ...                       */
+    Stmt       *stmt;    /* complete statement                                      */
+    int         op;      /* CompareOp                                               */
 }
 
 /* ---- keywords ---- */
@@ -70,10 +74,12 @@ static int statement_count = 0;
 /* ---- returned by the lexer for malformed input; never accepted by the grammar ---- */
 %token LEX_ERROR "invalid token"
 
-%type <stmt>   select_stmt
-%type <idents> select_list column_list
-%type <expr>   opt_where condition comparison operand literal
-%type <op>     comp_op
+%type <stmt>    sql_stmt select_stmt insert_stmt update_stmt delete_stmt
+%type <idents>  select_list column_list opt_column_list
+%type <values>  value_list
+%type <assigns> assign_list assignment
+%type <expr>    opt_where condition comparison operand literal
+%type <op>      comp_op
 
 /* Operator precedence, lowest first:  a OR b AND NOT c  =  a OR (b AND (NOT c)) */
 %left       OR
@@ -84,6 +90,8 @@ static int statement_count = 0;
 %destructor { free($$); }            <str>
 %destructor { expr_free($$); }       <expr>
 %destructor { ident_list_free($$); } <idents>
+%destructor { value_list_free($$); } <values>
+%destructor { assignment_free($$); } <assigns>
 %destructor { stmt_free($$); }       <stmt>
 
 %%
@@ -101,7 +109,7 @@ stmt_list
 
 /* A statement is complete (and analysed) only once its ';' has been seen. */
 statement
-    : select_stmt ';'
+    : sql_stmt ';'
         {
             $1->number = ++statement_count;
             driver_handle_statement($1);   /* semantic analysis + report; frees $1 */
@@ -111,6 +119,14 @@ statement
             statement_count++;
             yyerrok;
         }
+    ;
+
+/* Each statement type starts with its own keyword, so the choice needs no lookahead tricks. */
+sql_stmt
+    : select_stmt   { $$ = $1; }
+    | insert_stmt   { $$ = $1; }
+    | update_stmt   { $$ = $1; }
+    | delete_stmt   { $$ = $1; }
     ;
 
 /* ---------------- SELECT ---------------- */
@@ -128,6 +144,49 @@ select_list
 column_list
     : IDENT                   { $$ = ident_list_new($1, LOC(@1)); }
     | column_list ',' IDENT   { $$ = ident_list_append($1, $3, LOC(@3)); }
+    ;
+
+/* ---------------- INSERT ---------------- */
+
+/* One row of literal values. Without a column list, the values fill all columns
+ * of the table in schema order (checked by the semantic analyzer). */
+insert_stmt
+    : INSERT INTO IDENT opt_column_list VALUES '(' value_list ')'
+        { $$ = stmt_insert($3, LOC(@3), $4, $7, LOC(@5), LOC(@1)); }
+    ;
+
+opt_column_list
+    : %empty                { $$ = NULL; /* NULL means "all columns" */ }
+    | '(' column_list ')'   { $$ = $2; }
+    ;
+
+value_list
+    : literal                  { $$ = value_list_new($1); }
+    | value_list ',' literal   { $$ = value_list_append($1, $3); }
+    ;
+
+/* ---------------- UPDATE ---------------- */
+
+update_stmt
+    : UPDATE IDENT SET assign_list opt_where
+        { $$ = stmt_update($2, LOC(@2), $4, $5, LOC(@1)); }
+    ;
+
+assign_list
+    : assignment                   { $$ = $1; }
+    | assign_list ',' assignment   { $$ = assignment_append($1, $3); }
+    ;
+
+/* The new value must be a literal: QueryGuard has no arithmetic or column copies. */
+assignment
+    : IDENT '=' literal   { $$ = assignment_new($1, LOC(@1), $3); }
+    ;
+
+/* ---------------- DELETE ---------------- */
+
+delete_stmt
+    : DELETE FROM IDENT opt_where
+        { $$ = stmt_delete($3, LOC(@3), $4, LOC(@1)); }
     ;
 
 /* ---------------- WHERE condition ---------------- */
@@ -178,7 +237,7 @@ comp_op
 static const char *const unsupported_words[] = {
     "JOIN", "INNER", "LEFT", "RIGHT", "ON", "ORDER", "GROUP", "BY", "HAVING",
     "LIMIT", "OFFSET", "DISTINCT", "AS", "LIKE", "IN", "BETWEEN", "IS", "NULL",
-    "UNION", "CREATE", "DROP", "ALTER", "TABLE", NULL
+    "UNION", "CREATE", "DROP", "ALTER", "TABLE", "DEFAULT", "TRUE", "FALSE", NULL
 };
 
 static int is_unsupported_word(const char *word)

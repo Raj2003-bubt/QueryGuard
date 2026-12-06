@@ -1,4 +1,4 @@
-# QueryGuard — Hands-on Exercises (after M1)
+# QueryGuard — Hands-on Exercises (after M2)
 
 Each member does **their own** exercise, then explains it to the other two. Work on a throw-away
 branch so the verified code stays safe:
@@ -50,6 +50,9 @@ error says `unexpected LIMIT` (the grammar does not use it yet).
 * Why does `a OR b AND c` become `(a OR (b AND c))`?
 * What does the `error ';'` rule do, and why does the parser continue after a bad statement?
 * What is `%destructor` for? (Hint: memory of tokens thrown away during error recovery.)
+* M2: `opt_column_list` can be empty. After `INSERT INTO students`, how does the parser decide with
+  one token of lookahead whether a column list follows? (Look at the state in `build/parser.output`.)
+* M2: why does `UPDATE students SET cgpa = age;` give a *syntax* error and not a semantic one?
 
 ---
 
@@ -71,17 +74,27 @@ error says `unexpected LIMIT` (the grammar does not use it yet).
    SELECT id FROM departments WHERE name > 10;
    ```
 5. `make test` — both new tests and all existing tests must pass.
-6. Bonus: try the table name `teachers(id, name, salary)` instead. Two existing tests now fail.
-   Find out why (hint: `tests/invalid/m1_s02_*.sql` and `m1_s11_*.sql` use those names on purpose).
+6. Bonus: try the table name `teachers(id, name, salary)` instead. Three existing tests now fail.
+   Find out why (hint: `tests/invalid/m1_s02_*.sql`, `m1_s11_*.sql` and `m2_s15_*.sql` use those
+   names on purpose).
+7. M2 part: with `departments` in the schema, predict the result of each line, then run them:
+   ```sql
+   INSERT INTO departments VALUES (1, 'CSE');
+   INSERT INTO departments (name, budget) VALUES ('EEE', 75000);
+   UPDATE departments SET budget = 'high' WHERE id = 1;
+   DELETE FROM departments;
+   ```
 
 **Be ready to explain:**
 * Why is the schema called a *symbol table* here?
 * Why is `age = 20.0` valid but `name = 5` invalid?
 * Why does `SELECT x FROM nowhere;` report only the table, not the column `x`?
 * How does the test runner decide PASS/FAIL? (exit code, category, `-- at:`, `-- contains:`)
+* Why can a DECIMAL column store `4` but an INTEGER column cannot store `3.5`?
+* Why is `DELETE FROM students;` only a *warning*, while `INSERT INTO students VALUES (1);` is an *error*?
 
 ---
 
 ## For everyone
 * Explain the full path of one query: characters → tokens (Flex) → AST (Bison) → checks (C) → exit code.
-* Run `bash scripts/verify.sh m1` and explain each line of its result.
+* Run `bash scripts/verify.sh m2` and explain each line of its result.

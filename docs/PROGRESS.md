@@ -180,7 +180,59 @@ Pushed with `git push --force-with-lease=refs/heads/main:fe4c1f3221da59e4eadfcc0
 all with the noreply email and linked to Raj2003-bubt. Old commit URLs may stay viewable on GitHub until its
 caches expire (GitHub Support can purge them); copies cloned before the rewrite keep the old history.
 
-### Readiness for M2 (awaiting the user's approval to start)
-Core is stable: no warnings, no conflicts, sanitizer-clean, 82 regression tests. M2 adds INSERT
-(column list, VALUES arity, value types, duplicate columns), UPDATE ... SET (types, duplicates, WHERE),
-DELETE FROM ... [WHERE], and warnings for UPDATE/DELETE without WHERE (plan S4–S7).
+### Readiness for M2
+Core was stable: no warnings, no conflicts, sanitizer-clean, 82 regression tests. The user approved M2
+(INSERT, UPDATE, DELETE; plan S4–S7) together with the final push of the rewritten history.
+
+---
+
+## M2 — INSERT, UPDATE, DELETE (2026-12-06) — DONE, verified
+
+### What was added
+| Path | Purpose |
+|---|---|
+| `src/parser.y` | `sql_stmt: select_stmt \| insert_stmt \| update_stmt \| delete_stmt`; `INSERT INTO t [(cols)] VALUES (literals)`, `UPDATE t SET col = literal {, ...} [WHERE]`, `DELETE FROM t [WHERE]`; new `%union` members and `%destructor`s for value and assignment lists; `DEFAULT`, `TRUE`, `FALSE` added to the "not supported" hint words |
+| `src/ast.[ch]` | `ValueList`, `Assignment`, `StmtKind` INSERT/UPDATE/DELETE; `stmt_insert/update/delete` constructors; `--ast` trees for the new statements (values, `ASSIGN col`, locations) |
+| `src/semantic.[ch]` | S4 value fits its column (INTEGER <- integer; DECIMAL <- integer or decimal; TEXT <- 'string'), S5 INSERT value count = target column count (hint lists the columns in order), S6 target column named twice (INSERT list, SET), S2 for INSERT columns and SET targets, S7 warning for UPDATE/DELETE without WHERE; reports with values, omitted columns and "every row is affected" |
+| `src/main.c` | version `0.3.0-m2` |
+| `tests/valid` `tests/invalid` | +10 valid, +34 invalid M2 cases (17 semantic, 15 syntax, 2 lexical); expectations computed by hand from the SQL text |
+| `tests/run_tests.sh` | +2 CLI tests: `cli/ast_insert_update_delete` (trees and locations), `cli/tokens_dml_keywords` |
+| `README.md`, `docs/COMPLIANCE.md`, `docs/EXERCISES.md` | M2 syntax, checks, real example output, counts, exercise updates |
+
+Design decisions (documented, from the plan and the existing rules):
+* A SET value and an INSERT value must be a **literal**: no column copies, arithmetic, `NULL` or `DEFAULT`
+  (syntax errors, with the "not supported" hint for `NULL`/`DEFAULT`). INSERT takes one row.
+* An unknown table stops the analysis of that statement (no cascade of column errors), as in M1.
+* A value-count mismatch is reported once; the values are then not type-checked (positions are unreliable).
+* A column named twice is an error; for a repeated SET column its value is not type-checked again.
+* The missing-WHERE warning is also given when the statement has other errors (test `m2_s16`).
+
+### Verified results (observed, WSL Ubuntu 24.04; `bash scripts/verify.sh m2`)
+| Check | Result |
+|---|---|
+| Clean build | exit 0, **0 warnings** (`-Wall -Wextra -Wpedantic -Wshadow -Wstrict-prototypes`) |
+| Grammar | **0 conflicts** (`%expect 0`); 43 productions, 20 non-terminals, 78 LALR states (`build/parser.output`) |
+| `make test` | **128/128 passed** — 27 valid files, 78 invalid files, 23 CLI tests (all 82 M0/M1 tests unchanged and passing) |
+| `make asan` (ASan + UBSan + LSan) | **128/128 passed, no sanitizer reports** |
+| README examples | M1 example still identical; new M2 example compared with real output: identical |
+| Student exercises | all 3 dry-run again on a temporary copy after M2: A shows `KEYWORD LIMIT`, 128/128; B 6 shift/reduce conflicts (3 states); C 130/130; bonus breaks the 3 named tests; new C step 7 behaves as described |
+Evidence: `docs/evidence/m2_build.log`, `m2_tests.log`, `m2_asan.log`.
+
+### Problems found and fixed during M2
+1. My first dry-run of exercise C used `-- at: 2:39`, but the SQL is on line 3 of that file; with the
+   correct answer `3:39` it passes 130/130. The exercise text was right; the harness was wrong.
+2. Exercise C's bonus (`teachers` table) now breaks three tests, not two (`m2_s15` also uses `teachers`
+   as an unknown table on purpose) — text updated.
+
+### Known limitations after M2
+- Not supported (documented, rejected with an error): multi-row VALUES, `INSERT ... SELECT`, `DEFAULT`,
+  `NULL`, column copies or arithmetic in SET, JOIN, ORDER BY, GROUP BY, LIMIT, DISTINCT, AS, IS NULL, LIKE,
+  IN, BETWEEN, functions, sub-queries, chained comparisons, empty statements `;;`, DDL.
+- No constraints in the schema (no primary keys, NOT NULL, uniqueness); INSERT does not require any column.
+- Numeric literals are not range-checked (no evaluation).
+- Other M1 limitations unchanged: after a lexical or syntax error the rest of that statement is skipped;
+  columns count bytes; a tab counts as 1 column.
+
+### Next (needs the user's approval): M3 — evidence
+Test report (`TEST_REPORT.md`) from the observed runs, then M4 handover documents (grammar reference,
+demo script, viva Q&A).

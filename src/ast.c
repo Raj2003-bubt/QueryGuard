@@ -89,16 +89,95 @@ IdentList *ident_list_append(IdentList *list, char *name, SrcLoc loc)
     return list;
 }
 
-Stmt *stmt_select(IdentList *columns, char *table, SrcLoc table_loc, Expr *where, SrcLoc loc)
+ValueList *value_list_new(Expr *value)
+{
+    ValueList *n = xcalloc(sizeof *n);
+
+    n->value = value;
+    return n;
+}
+
+ValueList *value_list_append(ValueList *list, Expr *value)
+{
+    ValueList *n = value_list_new(value);
+    ValueList *p = list;
+
+    if (list == NULL)
+        return n;
+    while (p->next != NULL)
+        p = p->next;
+    p->next = n;
+    return list;
+}
+
+Assignment *assignment_new(char *column, SrcLoc loc, Expr *value)
+{
+    Assignment *a = xcalloc(sizeof *a);
+
+    a->column = column;
+    a->loc    = loc;
+    a->value  = value;
+    return a;
+}
+
+Assignment *assignment_append(Assignment *list, Assignment *item)
+{
+    Assignment *p = list;
+
+    if (list == NULL)
+        return item;
+    while (p->next != NULL)
+        p = p->next;
+    p->next = item;
+    return list;
+}
+
+/* Every statement starts the same way: kind, first keyword, target table. */
+static Stmt *stmt_new(StmtKind kind, char *table, SrcLoc table_loc, SrcLoc loc)
 {
     Stmt *s = xcalloc(sizeof *s);
 
-    s->kind      = STMT_SELECT;
+    s->kind      = kind;
     s->loc       = loc;
-    s->columns   = columns;
     s->table     = table;
     s->table_loc = table_loc;
-    s->where     = where;
+    return s;
+}
+
+Stmt *stmt_select(IdentList *columns, char *table, SrcLoc table_loc, Expr *where, SrcLoc loc)
+{
+    Stmt *s = stmt_new(STMT_SELECT, table, table_loc, loc);
+
+    s->columns = columns;
+    s->where   = where;
+    return s;
+}
+
+Stmt *stmt_insert(char *table, SrcLoc table_loc, IdentList *columns,
+                  ValueList *values, SrcLoc values_loc, SrcLoc loc)
+{
+    Stmt *s = stmt_new(STMT_INSERT, table, table_loc, loc);
+
+    s->columns    = columns;     /* NULL: no column list, all columns in table order */
+    s->values     = values;
+    s->values_loc = values_loc;
+    return s;
+}
+
+Stmt *stmt_update(char *table, SrcLoc table_loc, Assignment *assignments, Expr *where, SrcLoc loc)
+{
+    Stmt *s = stmt_new(STMT_UPDATE, table, table_loc, loc);
+
+    s->assignments = assignments;
+    s->where       = where;
+    return s;
+}
+
+Stmt *stmt_delete(char *table, SrcLoc table_loc, Expr *where, SrcLoc loc)
+{
+    Stmt *s = stmt_new(STMT_DELETE, table, table_loc, loc);
+
+    s->where = where;
     return s;
 }
 
@@ -125,14 +204,59 @@ void ident_list_free(IdentList *list)
     }
 }
 
+void value_list_free(ValueList *list)
+{
+    while (list != NULL) {
+        ValueList *next = list->next;
+
+        expr_free(list->value);
+        free(list);
+        list = next;
+    }
+}
+
+void assignment_free(Assignment *list)
+{
+    while (list != NULL) {
+        Assignment *next = list->next;
+
+        free(list->column);
+        expr_free(list->value);
+        free(list);
+        list = next;
+    }
+}
+
 void stmt_free(Stmt *s)
 {
     if (s == NULL)
         return;
     ident_list_free(s->columns);
+    value_list_free(s->values);
+    assignment_free(s->assignments);
     expr_free(s->where);
     free(s->table);
     free(s);
+}
+
+/* ====================== small helpers ====================== */
+
+int ident_list_length(const IdentList *list)
+{
+    int n = 0;
+
+    for (; list != NULL; list = list->next)
+        n++;
+    return n;
+}
+
+int value_list_length(const ValueList *list)
+{
+    int n = 0;
+
+    for (; list != NULL; list = list->next)
+        n++;
+    return n;
 }
 
 /* ====================== printing ====================== */
@@ -141,6 +265,9 @@ const char *stmt_kind_name(StmtKind kind)
 {
     switch (kind) {
     case STMT_SELECT: return "SELECT";
+    case STMT_INSERT: return "INSERT";
+    case STMT_UPDATE: return "UPDATE";
+    case STMT_DELETE: return "DELETE";
     }
     return "?";
 }
@@ -259,26 +386,77 @@ static void expr_tree(FILE *out, const Expr *e, char *prefix, int last)
     prefix[saved] = '\0';
 }
 
+/* "columns: a, b, c"  or  "columns: <all_text>" when the list is NULL */
+static void print_columns(FILE *out, const IdentList *columns, const char *all_text)
+{
+    const IdentList *c;
+
+    if (columns == NULL) {
+        fprintf(out, "columns: %s\n", all_text);
+        return;
+    }
+    fputs("columns:", out);
+    for (c = columns; c != NULL; c = c->next)
+        fprintf(out, " %s%s", c->name, c->next != NULL ? "," : "");
+    fputc('\n', out);
+}
+
+static void print_table(FILE *out, const Stmt *s)
+{
+    fprintf(out, "table: %s  (%d:%d)\n", s->table, s->table_loc.line, s->table_loc.col);
+}
+
 void stmt_print_tree(FILE *out, const Stmt *s)
 {
     char prefix[PREFIX_MAX] = "";
-    const IdentList *c;
+    const ValueList *v;
+    const Assignment *a;
+    size_t saved;
 
     fprintf(out, "AST of statement %d:\n", s->number);
     fprintf(out, "%s  (%d:%d)\n", stmt_kind_name(s->kind), s->loc.line, s->loc.col);
 
-    branch(out, prefix, 0);
-    if (s->columns == NULL) {
-        fputs("columns: *\n", out);
-    } else {
-        fputs("columns:", out);
-        for (c = s->columns; c != NULL; c = c->next)
-            fprintf(out, " %s%s", c->name, c->next != NULL ? "," : "");
-        fputc('\n', out);
-    }
+    switch (s->kind) {
+    case STMT_SELECT:
+        branch(out, prefix, 0);
+        print_columns(out, s->columns, "*");
+        branch(out, prefix, s->where == NULL);
+        print_table(out, s);
+        break;
 
-    branch(out, prefix, s->where == NULL);
-    fprintf(out, "table: %s  (%d:%d)\n", s->table, s->table_loc.line, s->table_loc.col);
+    case STMT_INSERT:
+        branch(out, prefix, 0);
+        print_table(out, s);
+        branch(out, prefix, 0);
+        print_columns(out, s->columns, "(none given: all columns in table order)");
+        branch(out, prefix, 1);
+        fprintf(out, "values  (%d:%d)\n", s->values_loc.line, s->values_loc.col);
+        strcpy(prefix, "    ");
+        for (v = s->values; v != NULL; v = v->next)
+            expr_tree(out, v->value, prefix, v->next == NULL);
+        return;   /* INSERT has no WHERE */
+
+    case STMT_UPDATE:
+        branch(out, prefix, 0);
+        print_table(out, s);
+        branch(out, prefix, s->where == NULL);
+        fputs("set:\n", out);
+        strcpy(prefix, s->where == NULL ? "    " : "|   ");
+        for (a = s->assignments; a != NULL; a = a->next) {
+            branch(out, prefix, a->next == NULL);
+            fprintf(out, "ASSIGN %s  (%d:%d)\n", a->column, a->loc.line, a->loc.col);
+            saved = push_prefix(prefix, a->next == NULL);
+            expr_tree(out, a->value, prefix, 1);
+            prefix[saved] = '\0';
+        }
+        prefix[0] = '\0';
+        break;
+
+    case STMT_DELETE:
+        branch(out, prefix, s->where == NULL);
+        print_table(out, s);
+        break;
+    }
 
     if (s->where != NULL) {
         branch(out, prefix, 1);

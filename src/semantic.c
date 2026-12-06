@@ -182,18 +182,64 @@ static int check_condition(const TableDef *t, const Expr *e)
     return 0;
 }
 
-/* ====================== statement level ====================== */
+/* ====================== S4: value fits the column type ====================== */
 
-int semantic_check(const Stmt *s)
+/*
+ * Storing a value (INSERT / UPDATE SET) is stricter than comparing:
+ *   INTEGER column <- integer literal only (a decimal would lose its fraction)
+ *   DECIMAL column <- integer or decimal literal
+ *   TEXT    column <- 'string' literal only
+ */
+static int value_fits(DataType column_type, LiteralKind lit)
 {
-    const TableDef *t = schema_find_table(s->table);
+    switch (column_type) {
+    case TYPE_INTEGER: return lit == LIT_INTEGER;
+    case TYPE_DECIMAL: return lit == LIT_INTEGER || lit == LIT_DECIMAL;
+    case TYPE_TEXT:    return lit == LIT_STRING;
+    }
+    return 0;
+}
+
+static void hint_for_type(DataType type)
+{
+    switch (type) {
+    case TYPE_INTEGER:
+        diag_hint("INTEGER columns take whole numbers without quotes, e.g. 20");
+        break;
+    case TYPE_DECIMAL:
+        diag_hint("DECIMAL columns take numbers without quotes, e.g. 3.75 or 4");
+        break;
+    case TYPE_TEXT:
+        diag_hint("TEXT columns take 'quoted strings'");
+        break;
+    }
+}
+
+/* Check one value against its target column; returns 1 if it is an error. */
+static int check_value(const ColumnDef *col, const Expr *value)
+{
+    if (value_fits(col->type, value->lit))
+        return 0;
+    if (value->lit == LIT_STRING)
+        diag_error(DIAG_SEMANTIC, value->loc.line, value->loc.col,
+                   "type mismatch: cannot store string literal %s in column '%s' (%s)",
+                   value->text, col->name, data_type_name(col->type));
+    else
+        diag_error(DIAG_SEMANTIC, value->loc.line, value->loc.col,
+                   "type mismatch: cannot store %s literal %s in column '%s' (%s)",
+                   literal_kind_name(value->lit), value->text, col->name,
+                   data_type_name(col->type));
+    hint_for_type(col->type);
+    return 1;
+}
+
+/* ====================== per statement type ====================== */
+
+/* SELECT list: unknown columns are errors, a repeated column is only a warning (W1). */
+static int check_select_list(const TableDef *t, const Stmt *s)
+{
     const IdentList *c, *d;
     int errors = 0;
-
-    if (t == NULL) {
-        report_unknown_table(s);
-        return 1;   /* without a table, its columns cannot be checked */
-    }
 
     for (c = s->columns; c != NULL; c = c->next) {
         if (resolve_column(t, c->name, c->loc) == NULL) {
@@ -208,9 +254,132 @@ int semantic_check(const Stmt *s)
             }
         }
     }
+    return errors;
+}
+
+/*
+ * INSERT: S2 unknown column, S6 duplicate target column, S5 arity, S4 value types.
+ * Values are matched to columns by position, so when the counts differ the
+ * pairs are meaningless: only the arity error is reported then.
+ */
+static int check_insert(const TableDef *t, const Stmt *s)
+{
+    const IdentList *c, *d;
+    const ValueList *v;
+    int errors = 0, i;
+    int ncols = s->columns != NULL ? ident_list_length(s->columns) : t->column_count;
+    int nvals = value_list_length(s->values);
+
+    for (c = s->columns; c != NULL; c = c->next) {
+        if (resolve_column(t, c->name, c->loc) == NULL) {
+            errors++;
+            continue;
+        }
+        for (d = s->columns; d != c; d = d->next) {
+            if (names_equal(d->name, c->name)) {
+                diag_error(DIAG_SEMANTIC, c->loc.line, c->loc.col,
+                           "column '%s' appears more than once in the INSERT column list",
+                           c->name);
+                diag_hint("each column can receive only one value");
+                errors++;
+                break;
+            }
+        }
+    }
+
+    if (nvals != ncols) {
+        diag_error(DIAG_SEMANTIC, s->values_loc.line, s->values_loc.col,
+                   "INSERT has %d value%s but %d target column%s",
+                   nvals, nvals == 1 ? "" : "s", ncols, ncols == 1 ? "" : "s");
+        if (s->columns == NULL) {
+            char buf[256] = "";
+
+            for (i = 0; i < t->column_count; i++) {
+                if (i > 0)
+                    strncat(buf, ", ", sizeof buf - strlen(buf) - 1);
+                strncat(buf, t->columns[i].name, sizeof buf - strlen(buf) - 1);
+            }
+            diag_hint("without a column list, VALUES must give all %d columns of '%s' in order: %s",
+                      t->column_count, t->name, buf);
+        } else {
+            diag_hint("give exactly one value for each listed column");
+        }
+        return errors + 1;
+    }
+
+    /* S4: pair each value with its column (unknown columns were reported above). */
+    c = s->columns;
+    for (v = s->values, i = 0; v != NULL; v = v->next, i++) {
+        const ColumnDef *col = c != NULL ? schema_find_column(t, c->name) : &t->columns[i];
+
+        if (col != NULL)
+            errors += check_value(col, v->value);
+        if (c != NULL)
+            c = c->next;
+    }
+    return errors;
+}
+
+/* UPDATE ... SET: S2 unknown column, S6 column assigned twice, S4 value type. */
+static int check_assignments(const TableDef *t, const Stmt *s)
+{
+    const Assignment *a, *b;
+    int errors = 0;
+
+    for (a = s->assignments; a != NULL; a = a->next) {
+        const ColumnDef *col = resolve_column(t, a->column, a->loc);
+        int repeated = 0;
+
+        if (col == NULL) {
+            errors++;
+            continue;
+        }
+        for (b = s->assignments; b != a; b = b->next) {
+            if (names_equal(b->column, a->column)) {
+                diag_error(DIAG_SEMANTIC, a->loc.line, a->loc.col,
+                           "column '%s' is assigned more than once in SET", a->column);
+                diag_hint("each column can be given only one new value per UPDATE");
+                errors++;
+                repeated = 1;
+                break;
+            }
+        }
+        if (!repeated)
+            errors += check_value(col, a->value);
+    }
+    return errors;
+}
+
+/* ====================== statement level ====================== */
+
+int semantic_check(const Stmt *s)
+{
+    const TableDef *t = schema_find_table(s->table);
+    int errors = 0;
+
+    if (t == NULL) {
+        report_unknown_table(s);
+        return 1;   /* without a table, its columns cannot be checked */
+    }
+
+    switch (s->kind) {
+    case STMT_SELECT: errors += check_select_list(t, s); break;
+    case STMT_INSERT: errors += check_insert(t, s);      break;
+    case STMT_UPDATE: errors += check_assignments(t, s); break;
+    case STMT_DELETE: break;
+    }
 
     if (s->where != NULL)
         errors += check_condition(t, s->where);
+
+    /* S7: legal, but almost always a mistake in practice. */
+    if (s->where == NULL && (s->kind == STMT_UPDATE || s->kind == STMT_DELETE)) {
+        diag_warning(s->loc.line, s->loc.col,
+                     "%s without WHERE affects every row of table '%s'",
+                     stmt_kind_name(s->kind), t->name);
+        diag_hint("add a WHERE condition to limit which rows are %s",
+                  s->kind == STMT_UPDATE ? "changed" : "deleted");
+    }
     return errors;
 }
 
@@ -225,15 +394,11 @@ static int count_comparisons(const Expr *e)
     return count_comparisons(e->left) + count_comparisons(e->right);
 }
 
-void semantic_print_summary(FILE *out, const Stmt *s)
+/* SELECT: "* = id, name, ..."  or  "name TEXT, age INTEGER" */
+static void print_select_columns(FILE *out, const TableDef *t, const Stmt *s)
 {
-    const TableDef *t = schema_find_table(s->table);
     const IdentList *c;
-    int i, n;
-
-    fprintf(out, "[stmt %d] line %d: %s -> VALID\n",
-            s->number, s->loc.line, stmt_kind_name(s->kind));
-    fprintf(out, "    table   : %s\n", t->name);
+    int i;
 
     fputs("    columns : ", out);
     if (s->columns == NULL) {
@@ -249,6 +414,71 @@ void semantic_print_summary(FILE *out, const Stmt *s)
         }
     }
     fputc('\n', out);
+}
+
+/* INSERT: "id INTEGER <- 7, name TEXT <- 'Rahim'"; then the columns that get no value. */
+static void print_insert_values(FILE *out, const TableDef *t, const Stmt *s)
+{
+    const IdentList *c = s->columns;
+    const ValueList *v;
+    int i, printed = 0;
+
+    fputs("    values  : ", out);
+    for (v = s->values, i = 0; v != NULL; v = v->next, i++) {
+        const ColumnDef *col = c != NULL ? schema_find_column(t, c->name) : &t->columns[i];
+
+        fprintf(out, "%s %s <- %s%s", col->name, data_type_name(col->type), v->value->text,
+                v->next != NULL ? ", " : "");
+        if (c != NULL)
+            c = c->next;
+    }
+    fputc('\n', out);
+
+    if (s->columns == NULL)
+        return;   /* every column was given */
+    for (i = 0; i < t->column_count; i++) {
+        for (c = s->columns; c != NULL; c = c->next)
+            if (names_equal(c->name, t->columns[i].name))
+                break;
+        if (c == NULL) {
+            fprintf(out, "%s%s", printed ? ", " : "    omitted : ", t->columns[i].name);
+            printed = 1;
+        }
+    }
+    if (printed)
+        fputs("  (no value given)\n", out);
+}
+
+/* UPDATE: "cgpa DECIMAL <- 3.9, dept TEXT <- 'EEE'" */
+static void print_assignments(FILE *out, const TableDef *t, const Stmt *s)
+{
+    const Assignment *a;
+
+    fputs("    set     : ", out);
+    for (a = s->assignments; a != NULL; a = a->next) {
+        const ColumnDef *col = schema_find_column(t, a->column);
+
+        fprintf(out, "%s %s <- %s%s", col->name, data_type_name(col->type), a->value->text,
+                a->next != NULL ? ", " : "");
+    }
+    fputc('\n', out);
+}
+
+void semantic_print_summary(FILE *out, const Stmt *s)
+{
+    const TableDef *t = schema_find_table(s->table);
+    int n;
+
+    fprintf(out, "[stmt %d] line %d: %s -> VALID\n",
+            s->number, s->loc.line, stmt_kind_name(s->kind));
+    fprintf(out, "    table   : %s\n", t->name);
+
+    switch (s->kind) {
+    case STMT_SELECT: print_select_columns(out, t, s); break;
+    case STMT_INSERT: print_insert_values(out, t, s);  break;
+    case STMT_UPDATE: print_assignments(out, t, s);    break;
+    case STMT_DELETE: break;
+    }
 
     if (s->where != NULL) {
         n = count_comparisons(s->where);
@@ -256,5 +486,7 @@ void semantic_print_summary(FILE *out, const Stmt *s)
         expr_print_inline(out, s->where);
         fprintf(out, "\n    checked : %d comparison%s, all types compatible\n",
                 n, n == 1 ? "" : "s");
+    } else if (s->kind == STMT_UPDATE || s->kind == STMT_DELETE) {
+        fputs("    where   : (none) - every row is affected\n", out);
     }
 }

@@ -18,7 +18,7 @@
 #include "schema.h"
 #include "semantic.h"
 
-#define QG_VERSION "0.2.0-m1"
+#define QG_VERSION "0.3.0-m2"
 
 static int show_ast    = 0;   /* --ast  */
 static int valid_count = 0;   /* statements that passed every check */

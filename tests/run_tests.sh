@@ -161,6 +161,29 @@ echo "$out" | grep -qF -- '`-- NOT' || ok=0
 echo "$out" | grep -qF -- 'COMPARE >  (1:37)' || ok=0  # operator location recorded
 record "cli/ast_tree_precedence" "$ok" "exit=$code, OR above AND above NOT" "$out"
 
+# M2: the AST of INSERT / UPDATE / DELETE, with source locations.
+out=$(printf "INSERT INTO students (id, name) VALUES (7, 'Rahim');\nUPDATE students SET cgpa = 3.5 WHERE id = 7;\nDELETE FROM courses WHERE credits < 2;\n" | "$BIN" --ast 2>&1); code=$?
+ok=1
+[ "$code" = "0" ] || ok=0
+echo "$out" | grep -qF -- 'INSERT  (1:1)' || ok=0
+echo "$out" | grep -qF -- '+-- columns: id, name' || ok=0
+echo "$out" | grep -qF -- '`-- values  (1:33)' || ok=0
+echo "$out" | grep -qF -- "STRING 'Rahim'  (1:44)" || ok=0
+echo "$out" | grep -qF -- 'ASSIGN cgpa  (2:21)' || ok=0
+echo "$out" | grep -qF -- 'DECIMAL 3.5  (2:28)' || ok=0
+echo "$out" | grep -qF -- 'DELETE  (3:1)' || ok=0
+echo "$out" | grep -qF -- 'table: courses  (3:13)' || ok=0
+record "cli/ast_insert_update_delete" "$ok" "exit=$code, DML trees and locations" "$out"
+
+# M2: the DML keywords are recognised (case-insensitively) by the lexer.
+out=$(printf "insert into courses values (1, 'x', 2); update courses set credits = 3; delete from courses;\n" | "$BIN" --tokens 2>&1); code=$?
+ok=1
+[ "$code" = "0" ] || ok=0
+for kw in INSERT INTO VALUES UPDATE SET DELETE; do
+    echo "$out" | grep -qE "KEYWORD +$kw " || ok=0
+done
+record "cli/tokens_dml_keywords" "$ok" "exit=$code, 6 DML keywords" "$out"
+
 out=$("$BIN" --schema 2>&1); code=$?
 ok=1
 [ "$code" = "0" ] || ok=0
