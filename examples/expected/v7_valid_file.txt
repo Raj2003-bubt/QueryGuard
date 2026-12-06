@@ -1,0 +1,33 @@
+[stmt 1] line 6: SELECT -> VALID
+    table   : students
+    columns : * = id, name, age, cgpa, dept
+[stmt 2] line 9: SELECT -> VALID
+    table   : students
+    columns : name TEXT, cgpa DECIMAL
+[stmt 3] line 12: SELECT -> VALID
+    table   : students
+    columns : name TEXT, dept TEXT
+    where   : (cgpa >= 3.5 AND dept = 'CSE')
+    checked : 2 comparisons, all types compatible
+[stmt 4] line 15: SELECT -> VALID
+    table   : courses
+    columns : title TEXT
+    where   : (credits > 2 OR (NOT id = 1))
+    checked : 2 comparisons, all types compatible
+[stmt 5] line 18: INSERT -> VALID
+    table   : students
+    values  : id INTEGER <- 7, name TEXT <- 'Rahim', age INTEGER <- 21, cgpa DECIMAL <- 3.75, dept TEXT <- 'CSE'
+[stmt 6] line 21: INSERT -> VALID
+    table   : courses
+    values  : id INTEGER <- 5, title TEXT <- 'Compilers', credits INTEGER <- 3
+[stmt 7] line 24: UPDATE -> VALID
+    table   : students
+    set     : cgpa DECIMAL <- 3.9, dept TEXT <- 'EEE'
+    where   : id = 7
+    checked : 1 comparison, all types compatible
+[stmt 8] line 27: DELETE -> VALID
+    table   : enrollments
+    where   : grade = 'F'
+    checked : 1 comparison, all types compatible
+
+Summary: 8 statements (8 valid, 0 invalid), 0 errors, 0 warnings -> VALID

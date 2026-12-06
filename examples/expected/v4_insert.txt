@@ -1,0 +1,5 @@
+[stmt 1] line 1: INSERT -> VALID
+    table   : students
+    values  : id INTEGER <- 7, name TEXT <- 'Rahim', age INTEGER <- 21, cgpa DECIMAL <- 3.75, dept TEXT <- 'CSE'
+
+Summary: 1 statement (1 valid, 0 invalid), 0 errors, 0 warnings -> VALID

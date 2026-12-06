@@ -1,0 +1,4 @@
+Predefined schema (read-only):
+  students(id INTEGER, name TEXT, age INTEGER, cgpa DECIMAL, dept TEXT)
+  courses(id INTEGER, title TEXT, credits INTEGER)
+  enrollments(student_id INTEGER, course_id INTEGER, grade TEXT)

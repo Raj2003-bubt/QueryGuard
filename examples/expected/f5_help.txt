@@ -1,0 +1,13 @@
+Usage: queryguard [options] [file.sql | -]
+Validates a script of SQL statements (lexical, syntax, semantic checks).
+Reads standard input when no file (or '-') is given.
+
+Options:
+  --tokens    print the token table before checking
+  --ast       print the abstract syntax tree of each statement
+  --schema    print the predefined schema and exit
+  --version   print version and exit
+  --help      print this help and exit
+
+Exit status: 0 valid, 1 lexical error, 2 syntax error,
+             3 semantic error, 4 usage/input error

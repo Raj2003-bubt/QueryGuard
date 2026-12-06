@@ -10,6 +10,34 @@ evidence log under `docs/evidence/`. Nothing is estimated. The per-test table is
 
 ---
 
+## M4 addendum (2026-12-07) — re-run after the M4 fix
+
+Sections 1–15 below are the M3 report and keep their M3 figures. In M4 one reporting defect in
+`src/main.c` was fixed (see below), 2 regression tests were added, and the whole QA was run again on
+`QueryGuard 0.4.0-m4` on the same machine (§3). Results, all observed:
+
+| Area | M4 result | Evidence |
+|---|---|---|
+| Clean build | exit 0, **0 compiler warnings**, **0 grammar conflicts** | `m4_build.log` |
+| Regression tests | **157/157 passed** — 126 SQL test files (31 valid, 95 invalid) + 31 command-line tests | `m4_tests.log`, `TEST_MATRIX.md` (regenerated) |
+| ASan + UBSan + LSan together (`make asan`) | **157/157, 0 sanitizer reports** | `m4_asan.log` |
+| Each sanitizer alone | ASan 157/157, UBSan 157/157, LSan 157/157, 0 reports; 3 canaries detected | `m4_sanitizers.log` |
+| Robustness (same generators and seeds as §12) | **27,564 runs, 0 failures**; set A now covers 126 files, 25,638 bytes. Exit codes: 4 = 16,882; 2 = 8,392; 1 = 1,639; 3 = 414; 0 = 237. As in §12, exit 4 means the input held no SQL statement (in set A, prefixes cut inside the header comments), so those runs show only crash-freedom | `m4_robustness.log` |
+| Line coverage (gcov) | unchanged from §13: ast.c 95.83 %, diag.c 90.38 %, lexer.l 89.44 %, main.c 95.00 %, parser.y 100 %, schema.c 97.33 %, semantic.c 98.55 %; 7 of 7 cross-checked. Branches: main.c 93.94 % of 66 (M3: 95.45 %), all other files as in §13 | `m4_coverage.log` |
+| Test-runner self-check | exactly the 4 planted mistakes reported (153/157 on the planted copy) | `m4_runner_selfcheck.log` |
+| Demonstration commands | 27/27 demo cases give their recorded output and exit code | `m4_demo.log`, `docs/DEMO_GUIDE.md` |
+| Documentation examples | 52 `$` examples in the M4 guides re-run and matched; 36 relative links, 0 broken | `m4_docs.log` |
+
+**Defect fixed in M4 (`src/main.c`).** When the last statement of the input had an error and no `;`
+followed it, Bison's error recovery reached the end of the input without reducing a statement, so the
+summary did not count it: `echo "SELECT * FROM students" | ./queryguard` printed
+"0 statements (0 valid, 0 invalid), 1 error". The exit code and the error message were already correct;
+only the count was wrong. `main()` now adds one invalid statement when `yyparse()` gives up, and the same
+input prints "1 statement (0 valid, 1 invalid)". Regression tests `invalid/m4_x01` (syntax) and
+`invalid/m4_l01` (lexical) failed on the old binary (155/157) and pass after the fix (157/157).
+
+---
+
 ## 1. Executive summary
 
 | Area | Result | Evidence |

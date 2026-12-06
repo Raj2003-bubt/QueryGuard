@@ -1,0 +1,13 @@
+# m4 runner self-check — 2026-12-07 01:13:49 +06
+planted: tests/valid/m2_01_insert_all_columns.sql — wrong exit code
+planted: tests/invalid/m2_s01_insert_unknown_table.sql — wrong column
+planted: tests/invalid/m2_s07_insert_text_number_swap.sql — wrong error count
+planted: tests/invalid/m2_x01_insert_missing_into.sql — wrong message text
+
+  FAIL  valid/m2_01_insert_all_columns.sql               exit=0/3 cat=none/SEMANTIC warnings=0/0
+  FAIL  invalid/m2_s01_insert_unknown_table.sql          exit=3/3 cat=SEMANTIC/SEMANTIC at=6:13/6:14 errors=1/1
+  FAIL  invalid/m2_s07_insert_text_number_swap.sql       exit=3/3 cat=SEMANTIC/SEMANTIC at=6:33/6:33 errors=2/3
+  FAIL  invalid/m2_x01_insert_missing_into.sql           exit=2/2 cat=SYNTAX/SYNTAX at=5:8/5:8 errors=1/1 [missing: unexpected identifier, expecting FROM]
+RESULT: 153/157 passed, 4 failed   (full output: tests/last_run.log)
+
+runner self-check: PASS (exactly the 4 planted mistakes were reported)

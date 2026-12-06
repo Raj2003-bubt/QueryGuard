@@ -1,0 +1,107 @@
+== docs/PARSER_GUIDE.md:349: PASS (exact)
+$ printf "SELECT name FROM students;\nSELECT title FORM courses;\nDELETE FROM enrollments WHERE grade = 'F';\n" | ./queryguard
+== docs/PARSER_GUIDE.md:388: PASS (exact)
+$ echo "SELECT name FROM students ORDER BY name;" | ./queryguard
+== docs/PARSER_GUIDE.md:422: PASS (exact)
+$ echo "SELECT * FROM students" | ./queryguard
+== docs/SEMANTIC_ANALYSIS_GUIDE.md:123: PASS (Summary line left out)
+$ echo "SELECT NAME FROM Students WHERE Dept = 'CSE';" | ./queryguard
+== docs/SEMANTIC_ANALYSIS_GUIDE.md:168: PASS (Summary line left out)
+$ echo "SELECT name FROM students WHERE age = 20.0 AND cgpa > 3 AND dept = 'CSE';" | ./queryguard
+== docs/SEMANTIC_ANALYSIS_GUIDE.md:175: PASS (Summary line left out)
+$ echo "INSERT INTO students (id, cgpa) VALUES (9, 4);" | ./queryguard
+== docs/SEMANTIC_ANALYSIS_GUIDE.md:181: PASS (Summary line left out)
+$ echo "INSERT INTO students (id, age) VALUES (3.5, 20);" | ./queryguard
+== docs/SEMANTIC_ANALYSIS_GUIDE.md:264: PASS (Summary line left out)
+$ echo "SELECT * FROM student;" | ./queryguard
+== docs/SEMANTIC_ANALYSIS_GUIDE.md:269: PASS (Summary line left out)
+$ echo "SELECT * FROM teachers;" | ./queryguard
+== docs/SEMANTIC_ANALYSIS_GUIDE.md:305: PASS (Summary line left out)
+$ echo "SELECT name, gpa FROM students;" | ./queryguard
+== docs/SEMANTIC_ANALYSIS_GUIDE.md:310: PASS (Summary line left out)
+$ echo "SELECT title FROM students;" | ./queryguard
+== docs/SEMANTIC_ANALYSIS_GUIDE.md:315: PASS (Summary line left out)
+$ echo "SELECT salary FROM students;" | ./queryguard
+== docs/SEMANTIC_ANALYSIS_GUIDE.md:347: PASS (Summary line left out)
+$ echo "DELETE FROM enrollments WHERE grade = 4 OR student_id = 'x';" | ./queryguard
+== docs/SEMANTIC_ANALYSIS_GUIDE.md:354: PASS (Summary line left out)
+$ echo "SELECT name FROM students WHERE 1 = 1;" | ./queryguard
+== docs/SEMANTIC_ANALYSIS_GUIDE.md:367: PASS (Summary line left out)
+$ echo "SELECT name, name FROM students;" | ./queryguard
+== docs/SEMANTIC_ANALYSIS_GUIDE.md:389: PASS (Summary line left out)
+$ echo "INSERT INTO courses VALUES (5, 'Compilers');" | ./queryguard
+== docs/SEMANTIC_ANALYSIS_GUIDE.md:394: PASS (Summary line left out)
+$ echo "INSERT INTO students (id, id) VALUES (1, 2);" | ./queryguard
+== docs/SEMANTIC_ANALYSIS_GUIDE.md:399: PASS (Summary line left out)
+$ echo "INSERT INTO students (id, name) VALUES ('7', 'Rahim');" | ./queryguard
+== docs/SEMANTIC_ANALYSIS_GUIDE.md:406: PASS (Summary line left out)
+$ echo "INSERT INTO students (id, name) VALUES (10, 'Nadia');" | ./queryguard
+== docs/SEMANTIC_ANALYSIS_GUIDE.md:419: PASS (Summary line left out)
+$ echo "UPDATE students SET cgpa = 3.5, cgpa = 3.6 WHERE id = 1;" | ./queryguard
+== docs/SEMANTIC_ANALYSIS_GUIDE.md:424: PASS (Summary line left out)
+$ echo "UPDATE students SET name = 42 WHERE id = 1;" | ./queryguard
+== docs/SEMANTIC_ANALYSIS_GUIDE.md:429: PASS (Summary line left out)
+$ echo "UPDATE courses SET credits = 4 WHERE title = 3;" | ./queryguard
+== docs/SEMANTIC_ANALYSIS_GUIDE.md:434: PASS (Summary line left out)
+$ echo "UPDATE students SET cgpa = 4.0;" | ./queryguard
+== docs/SEMANTIC_ANALYSIS_GUIDE.md:450: PASS (exact)
+$ echo "DELETE FROM enrollments;" | ./queryguard
+== docs/SEMANTIC_ANALYSIS_GUIDE.md:481: PASS (exact)
+$ printf "SELECT name FROM students WHERE dept = 'CSE';\nSELECT gpa FROM students;\n" | ./queryguard
+== docs/DEMO_GUIDE.md:46: PASS (exact)
+$ echo "SELECT * FROM students;" | ./queryguard
+== docs/DEMO_GUIDE.md:58: PASS (exact)
+$ echo "SELECT name, cgpa FROM students;" | ./queryguard
+== docs/DEMO_GUIDE.md:70: PASS (exact)
+$ echo "SELECT name, dept FROM students WHERE cgpa >= 3.5 AND dept = 'CSE';" | ./queryguard
+== docs/DEMO_GUIDE.md:85: PASS (exact)
+$ echo "INSERT INTO students (id, name, age, cgpa, dept) VALUES (7, 'Rahim', 21, 3.75, 'CSE');" | ./queryguard
+== docs/DEMO_GUIDE.md:97: PASS (exact)
+$ echo "UPDATE students SET cgpa = 3.9 WHERE id = 7;" | ./queryguard
+== docs/DEMO_GUIDE.md:110: PASS (exact)
+$ echo "DELETE FROM enrollments WHERE grade = 'F';" | ./queryguard
+== docs/DEMO_GUIDE.md:122: PASS (exact)
+$ ./queryguard examples/demo_valid.sql
+== docs/DEMO_GUIDE.md:166: PASS (exact)
+$ echo "SELECT name FROM students WHERE age > 20 & cgpa > 3.0;" | ./queryguard
+== docs/DEMO_GUIDE.md:176: PASS (exact)
+$ echo "SELECT * FROM students" | ./queryguard
+== docs/DEMO_GUIDE.md:187: PASS (exact)
+$ echo "SELECT name FROM WHERE age > 20;" | ./queryguard
+== docs/DEMO_GUIDE.md:197: PASS (exact)
+$ echo "SELECT * FROM student;" | ./queryguard
+== docs/DEMO_GUIDE.md:210: PASS (exact)
+$ echo "SELECT name, gpa FROM students;" | ./queryguard
+== docs/DEMO_GUIDE.md:221: PASS (exact)
+$ echo "SELECT name FROM students WHERE dept = 3;" | ./queryguard
+== docs/DEMO_GUIDE.md:233: PASS (exact)
+$ echo "INSERT INTO courses VALUES (5, 'Compilers');" | ./queryguard
+== docs/DEMO_GUIDE.md:244: PASS (exact)
+$ echo "INSERT INTO students (id, name) VALUES ('7', 'Rahim');" | ./queryguard
+== docs/DEMO_GUIDE.md:255: PASS (exact)
+$ echo "UPDATE students SET cgpa = 4.0;" | ./queryguard
+== docs/DEMO_GUIDE.md:270: PASS (exact)
+$ echo "DELETE FROM enrollments;" | ./queryguard
+== docs/DEMO_GUIDE.md:283: PASS (exact)
+$ ./queryguard examples/demo_invalid.sql
+== docs/DEMO_GUIDE.md:329: PASS (exact)
+$ echo "SELECT name FROM students WHERE cgpa >= 3.5;" | ./queryguard --tokens
+== docs/DEMO_GUIDE.md:355: PASS (exact)
+$ echo "SELECT * FROM students WHERE age > 1 OR age < 2 AND id = 3;" | ./queryguard --ast
+== docs/DEMO_GUIDE.md:385: PASS (exact)
+$ echo "UPDATE students SET cgpa = 3.9, dept = 'EEE' WHERE id = 7;" | ./queryguard --ast
+== docs/DEMO_GUIDE.md:410: PASS (exact)
+$ ./queryguard --schema
+== docs/DEMO_GUIDE.md:419: PASS (exact)
+$ ./queryguard --help
+== docs/DEMO_GUIDE.md:437: PASS (exact)
+$ ./queryguard --version
+== docs/DEMO_GUIDE.md:443: PASS (exact)
+$ echo "SELECT 12abc, \"x\" FROM students;" | ./queryguard --tokens
+== docs/DEMO_GUIDE.md:466: PASS (exact)
+$ echo "SELECT name FROM students JOIN courses;" | ./queryguard
+== docs/DEMO_GUIDE.md:476: PASS (exact)
+$ ./queryguard missing.sql
+examples: 52 passed, 0 failed
+links: 36 checked, 0 broken
+DOCS: PASS

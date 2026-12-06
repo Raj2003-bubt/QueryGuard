@@ -1,0 +1,8 @@
+warning line 1, col 1: UPDATE without WHERE affects every row of table 'students'
+  hint: add a WHERE condition to limit which rows are changed
+[stmt 1] line 1: UPDATE -> VALID
+    table   : students
+    set     : cgpa DECIMAL <- 4.0
+    where   : (none) - every row is affected
+
+Summary: 1 statement (1 valid, 0 invalid), 0 errors, 1 warning -> VALID

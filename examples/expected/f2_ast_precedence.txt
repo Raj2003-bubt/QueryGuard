@@ -1,0 +1,24 @@
+AST of statement 1:
+SELECT  (1:1)
++-- columns: *
++-- table: students  (1:15)
+`-- where:
+    `-- OR
+        +-- COMPARE >  (1:34)
+        |   +-- COLUMN age  (1:30)
+        |   `-- INTEGER 1  (1:36)
+        `-- AND
+            +-- COMPARE <  (1:45)
+            |   +-- COLUMN age  (1:41)
+            |   `-- INTEGER 2  (1:47)
+            `-- COMPARE =  (1:56)
+                +-- COLUMN id  (1:53)
+                `-- INTEGER 3  (1:58)
+
+[stmt 1] line 1: SELECT -> VALID
+    table   : students
+    columns : * = id, name, age, cgpa, dept
+    where   : (age > 1 OR (age < 2 AND id = 3))
+    checked : 3 comparisons, all types compatible
+
+Summary: 1 statement (1 valid, 0 invalid), 0 errors, 0 warnings -> VALID

@@ -1,0 +1,16 @@
+LINE:COL  CATEGORY    TOKEN      LEXEME
+1:1       KEYWORD     SELECT     SELECT
+1:8       ERROR       LEX_ERROR  12abc
+1:13      DELIMITER   COMMA      ,
+1:15      ERROR       LEX_ERROR  "x"
+1:19      KEYWORD     FROM       FROM
+1:24      IDENTIFIER  IDENT      students
+1:32      DELIMITER   SEMICOLON  ;
+(7 tokens)
+
+error[LEXICAL] line 1, col 8: malformed number '12abc'
+  hint: identifiers must start with a letter or '_'
+error[LEXICAL] line 1, col 15: double-quoted text "x" is not supported
+  hint: use single quotes for string literals, e.g. 'Rahim'
+
+Summary: 1 statement (0 valid, 1 invalid), 2 errors, 0 warnings -> INVALID

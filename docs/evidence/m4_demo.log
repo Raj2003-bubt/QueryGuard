@@ -1,0 +1,332 @@
+== v1_select_star: PASS (exit 0, expected 0)
+$ echo "SELECT * FROM students;" | ./queryguard
+[stmt 1] line 1: SELECT -> VALID
+    table   : students
+    columns : * = id, name, age, cgpa, dept
+
+Summary: 1 statement (1 valid, 0 invalid), 0 errors, 0 warnings -> VALID
+
+== v2_select_columns: PASS (exit 0, expected 0)
+$ echo "SELECT name, cgpa FROM students;" | ./queryguard
+[stmt 1] line 1: SELECT -> VALID
+    table   : students
+    columns : name TEXT, cgpa DECIMAL
+
+Summary: 1 statement (1 valid, 0 invalid), 0 errors, 0 warnings -> VALID
+
+== v3_select_where: PASS (exit 0, expected 0)
+$ echo "SELECT name, dept FROM students WHERE cgpa >= 3.5 AND dept = 'CSE';" | ./queryguard
+[stmt 1] line 1: SELECT -> VALID
+    table   : students
+    columns : name TEXT, dept TEXT
+    where   : (cgpa >= 3.5 AND dept = 'CSE')
+    checked : 2 comparisons, all types compatible
+
+Summary: 1 statement (1 valid, 0 invalid), 0 errors, 0 warnings -> VALID
+
+== v4_insert: PASS (exit 0, expected 0)
+$ echo "INSERT INTO students (id, name, age, cgpa, dept) VALUES (7, 'Rahim', 21, 3.75, 'CSE');" | ./queryguard
+[stmt 1] line 1: INSERT -> VALID
+    table   : students
+    values  : id INTEGER <- 7, name TEXT <- 'Rahim', age INTEGER <- 21, cgpa DECIMAL <- 3.75, dept TEXT <- 'CSE'
+
+Summary: 1 statement (1 valid, 0 invalid), 0 errors, 0 warnings -> VALID
+
+== v5_update: PASS (exit 0, expected 0)
+$ echo "UPDATE students SET cgpa = 3.9 WHERE id = 7;" | ./queryguard
+[stmt 1] line 1: UPDATE -> VALID
+    table   : students
+    set     : cgpa DECIMAL <- 3.9
+    where   : id = 7
+    checked : 1 comparison, all types compatible
+
+Summary: 1 statement (1 valid, 0 invalid), 0 errors, 0 warnings -> VALID
+
+== v6_delete: PASS (exit 0, expected 0)
+$ echo "DELETE FROM enrollments WHERE grade = 'F';" | ./queryguard
+[stmt 1] line 1: DELETE -> VALID
+    table   : enrollments
+    where   : grade = 'F'
+    checked : 1 comparison, all types compatible
+
+Summary: 1 statement (1 valid, 0 invalid), 0 errors, 0 warnings -> VALID
+
+== v7_valid_file: PASS (exit 0, expected 0)
+$ ./queryguard examples/demo_valid.sql
+[stmt 1] line 6: SELECT -> VALID
+    table   : students
+    columns : * = id, name, age, cgpa, dept
+[stmt 2] line 9: SELECT -> VALID
+    table   : students
+    columns : name TEXT, cgpa DECIMAL
+[stmt 3] line 12: SELECT -> VALID
+    table   : students
+    columns : name TEXT, dept TEXT
+    where   : (cgpa >= 3.5 AND dept = 'CSE')
+    checked : 2 comparisons, all types compatible
+[stmt 4] line 15: SELECT -> VALID
+    table   : courses
+    columns : title TEXT
+    where   : (credits > 2 OR (NOT id = 1))
+    checked : 2 comparisons, all types compatible
+[stmt 5] line 18: INSERT -> VALID
+    table   : students
+    values  : id INTEGER <- 7, name TEXT <- 'Rahim', age INTEGER <- 21, cgpa DECIMAL <- 3.75, dept TEXT <- 'CSE'
+[stmt 6] line 21: INSERT -> VALID
+    table   : courses
+    values  : id INTEGER <- 5, title TEXT <- 'Compilers', credits INTEGER <- 3
+[stmt 7] line 24: UPDATE -> VALID
+    table   : students
+    set     : cgpa DECIMAL <- 3.9, dept TEXT <- 'EEE'
+    where   : id = 7
+    checked : 1 comparison, all types compatible
+[stmt 8] line 27: DELETE -> VALID
+    table   : enrollments
+    where   : grade = 'F'
+    checked : 1 comparison, all types compatible
+
+Summary: 8 statements (8 valid, 0 invalid), 0 errors, 0 warnings -> VALID
+
+== i1_invalid_character: PASS (exit 1, expected 1)
+$ echo "SELECT name FROM students WHERE age > 20 & cgpa > 3.0;" | ./queryguard
+error[LEXICAL] line 1, col 42: invalid character '&'
+
+Summary: 1 statement (0 valid, 1 invalid), 1 error, 0 warnings -> INVALID
+
+== i2_missing_semicolon: PASS (exit 2, expected 2)
+$ echo "SELECT * FROM students" | ./queryguard
+error[SYNTAX] line 2, col 1: unexpected end of file, expecting WHERE or ';'
+
+Summary: 1 statement (0 valid, 1 invalid), 1 error, 0 warnings -> INVALID
+
+== i3_malformed_sql: PASS (exit 2, expected 2)
+$ echo "SELECT name FROM WHERE age > 20;" | ./queryguard
+error[SYNTAX] line 1, col 18: unexpected WHERE, expecting identifier
+
+Summary: 1 statement (0 valid, 1 invalid), 1 error, 0 warnings -> INVALID
+
+== i4_unknown_table: PASS (exit 3, expected 3)
+$ echo "SELECT * FROM student;" | ./queryguard
+error[SEMANTIC] line 1, col 15: unknown table 'student'
+  hint: did you mean 'students'?
+[stmt 1] line 1: SELECT -> INVALID (1 semantic error)
+
+Summary: 1 statement (0 valid, 1 invalid), 1 error, 0 warnings -> INVALID
+
+== i5_unknown_column: PASS (exit 3, expected 3)
+$ echo "SELECT name, gpa FROM students;" | ./queryguard
+error[SEMANTIC] line 1, col 14: unknown column 'gpa' in table 'students'
+  hint: did you mean 'cgpa'?
+[stmt 1] line 1: SELECT -> INVALID (1 semantic error)
+
+Summary: 1 statement (0 valid, 1 invalid), 1 error, 0 warnings -> INVALID
+
+== i6_type_mismatch: PASS (exit 3, expected 3)
+$ echo "SELECT name FROM students WHERE dept = 3;" | ./queryguard
+error[SEMANTIC] line 1, col 38: type mismatch: cannot compare column 'dept' (TEXT) with INTEGER literal 3
+  hint: INTEGER/DECIMAL compare with numbers (no quotes); TEXT compares with 'quoted strings'
+[stmt 1] line 1: SELECT -> INVALID (1 semantic error)
+
+Summary: 1 statement (0 valid, 1 invalid), 1 error, 0 warnings -> INVALID
+
+== i7_insert_value_count: PASS (exit 3, expected 3)
+$ echo "INSERT INTO courses VALUES (5, 'Compilers');" | ./queryguard
+error[SEMANTIC] line 1, col 21: INSERT has 2 values but 3 target columns
+  hint: without a column list, VALUES must give all 3 columns of 'courses' in order: id, title, credits
+[stmt 1] line 1: INSERT -> INVALID (1 semantic error)
+
+Summary: 1 statement (0 valid, 1 invalid), 1 error, 0 warnings -> INVALID
+
+== i8_insert_value_type: PASS (exit 3, expected 3)
+$ echo "INSERT INTO students (id, name) VALUES ('7', 'Rahim');" | ./queryguard
+error[SEMANTIC] line 1, col 41: type mismatch: cannot store string literal '7' in column 'id' (INTEGER)
+  hint: INTEGER columns take whole numbers without quotes, e.g. 20
+[stmt 1] line 1: INSERT -> INVALID (1 semantic error)
+
+Summary: 1 statement (0 valid, 1 invalid), 1 error, 0 warnings -> INVALID
+
+== i9_update_without_where: PASS (exit 0, expected 0)
+$ echo "UPDATE students SET cgpa = 4.0;" | ./queryguard
+warning line 1, col 1: UPDATE without WHERE affects every row of table 'students'
+  hint: add a WHERE condition to limit which rows are changed
+[stmt 1] line 1: UPDATE -> VALID
+    table   : students
+    set     : cgpa DECIMAL <- 4.0
+    where   : (none) - every row is affected
+
+Summary: 1 statement (1 valid, 0 invalid), 0 errors, 1 warning -> VALID
+
+== i10_delete_without_where: PASS (exit 0, expected 0)
+$ echo "DELETE FROM enrollments;" | ./queryguard
+warning line 1, col 1: DELETE without WHERE affects every row of table 'enrollments'
+  hint: add a WHERE condition to limit which rows are deleted
+[stmt 1] line 1: DELETE -> VALID
+    table   : enrollments
+    where   : (none) - every row is affected
+
+Summary: 1 statement (1 valid, 0 invalid), 0 errors, 1 warning -> VALID
+
+== i11_invalid_file: PASS (exit 1, expected 1)
+$ ./queryguard examples/demo_invalid.sql
+error[LEXICAL] line 7, col 42: invalid character '&'
+error[SYNTAX] line 10, col 18: unexpected WHERE, expecting identifier
+error[SEMANTIC] line 13, col 15: unknown table 'student'
+  hint: did you mean 'students'?
+[stmt 3] line 13: SELECT -> INVALID (1 semantic error)
+error[SEMANTIC] line 16, col 14: unknown column 'gpa' in table 'students'
+  hint: did you mean 'cgpa'?
+[stmt 4] line 16: SELECT -> INVALID (1 semantic error)
+error[SEMANTIC] line 19, col 38: type mismatch: cannot compare column 'dept' (TEXT) with INTEGER literal 3
+  hint: INTEGER/DECIMAL compare with numbers (no quotes); TEXT compares with 'quoted strings'
+[stmt 5] line 19: SELECT -> INVALID (1 semantic error)
+error[SEMANTIC] line 22, col 21: INSERT has 2 values but 3 target columns
+  hint: without a column list, VALUES must give all 3 columns of 'courses' in order: id, title, credits
+[stmt 6] line 22: INSERT -> INVALID (1 semantic error)
+error[SEMANTIC] line 25, col 41: type mismatch: cannot store string literal '7' in column 'id' (INTEGER)
+  hint: INTEGER columns take whole numbers without quotes, e.g. 20
+[stmt 7] line 25: INSERT -> INVALID (1 semantic error)
+warning line 28, col 1: UPDATE without WHERE affects every row of table 'students'
+  hint: add a WHERE condition to limit which rows are changed
+[stmt 8] line 28: UPDATE -> VALID
+    table   : students
+    set     : cgpa DECIMAL <- 4.0
+    where   : (none) - every row is affected
+warning line 31, col 1: DELETE without WHERE affects every row of table 'enrollments'
+  hint: add a WHERE condition to limit which rows are deleted
+[stmt 9] line 31: DELETE -> VALID
+    table   : enrollments
+    where   : (none) - every row is affected
+error[SYNTAX] line 35, col 1: unexpected end of file, expecting WHERE or ';'
+
+Summary: 10 statements (2 valid, 8 invalid), 8 errors, 2 warnings -> INVALID
+
+== f1_tokens: PASS (exit 0, expected 0)
+$ echo "SELECT name FROM students WHERE cgpa >= 3.5;" | ./queryguard --tokens
+LINE:COL  CATEGORY    TOKEN      LEXEME
+1:1       KEYWORD     SELECT     SELECT
+1:8       IDENTIFIER  IDENT      name
+1:13      KEYWORD     FROM       FROM
+1:18      IDENTIFIER  IDENT      students
+1:27      KEYWORD     WHERE      WHERE
+1:33      IDENTIFIER  IDENT      cgpa
+1:38      OPERATOR    GE         >=
+1:41      DECIMAL     DEC_LIT    3.5
+1:44      DELIMITER   SEMICOLON  ;
+(9 tokens)
+
+[stmt 1] line 1: SELECT -> VALID
+    table   : students
+    columns : name TEXT
+    where   : cgpa >= 3.5
+    checked : 1 comparison, all types compatible
+
+Summary: 1 statement (1 valid, 0 invalid), 0 errors, 0 warnings -> VALID
+
+== f2_ast_precedence: PASS (exit 0, expected 0)
+$ echo "SELECT * FROM students WHERE age > 1 OR age < 2 AND id = 3;" | ./queryguard --ast
+AST of statement 1:
+SELECT  (1:1)
++-- columns: *
++-- table: students  (1:15)
+`-- where:
+    `-- OR
+        +-- COMPARE >  (1:34)
+        |   +-- COLUMN age  (1:30)
+        |   `-- INTEGER 1  (1:36)
+        `-- AND
+            +-- COMPARE <  (1:45)
+            |   +-- COLUMN age  (1:41)
+            |   `-- INTEGER 2  (1:47)
+            `-- COMPARE =  (1:56)
+                +-- COLUMN id  (1:53)
+                `-- INTEGER 3  (1:58)
+
+[stmt 1] line 1: SELECT -> VALID
+    table   : students
+    columns : * = id, name, age, cgpa, dept
+    where   : (age > 1 OR (age < 2 AND id = 3))
+    checked : 3 comparisons, all types compatible
+
+Summary: 1 statement (1 valid, 0 invalid), 0 errors, 0 warnings -> VALID
+
+== f3_ast_update: PASS (exit 0, expected 0)
+$ echo "UPDATE students SET cgpa = 3.9, dept = 'EEE' WHERE id = 7;" | ./queryguard --ast
+AST of statement 1:
+UPDATE  (1:1)
++-- table: students  (1:8)
++-- set:
+|   +-- ASSIGN cgpa  (1:21)
+|   |   `-- DECIMAL 3.9  (1:28)
+|   `-- ASSIGN dept  (1:33)
+|       `-- STRING 'EEE'  (1:40)
+`-- where:
+    `-- COMPARE =  (1:55)
+        +-- COLUMN id  (1:52)
+        `-- INTEGER 7  (1:57)
+
+[stmt 1] line 1: UPDATE -> VALID
+    table   : students
+    set     : cgpa DECIMAL <- 3.9, dept TEXT <- 'EEE'
+    where   : id = 7
+    checked : 1 comparison, all types compatible
+
+Summary: 1 statement (1 valid, 0 invalid), 0 errors, 0 warnings -> VALID
+
+== f4_schema: PASS (exit 0, expected 0)
+$ ./queryguard --schema
+Predefined schema (read-only):
+  students(id INTEGER, name TEXT, age INTEGER, cgpa DECIMAL, dept TEXT)
+  courses(id INTEGER, title TEXT, credits INTEGER)
+  enrollments(student_id INTEGER, course_id INTEGER, grade TEXT)
+
+== f5_help: PASS (exit 0, expected 0)
+$ ./queryguard --help
+Usage: queryguard [options] [file.sql | -]
+Validates a script of SQL statements (lexical, syntax, semantic checks).
+Reads standard input when no file (or '-') is given.
+
+Options:
+  --tokens    print the token table before checking
+  --ast       print the abstract syntax tree of each statement
+  --schema    print the predefined schema and exit
+  --version   print version and exit
+  --help      print this help and exit
+
+Exit status: 0 valid, 1 lexical error, 2 syntax error,
+             3 semantic error, 4 usage/input error
+
+== f6_version: PASS (exit 0, expected 0)
+$ ./queryguard --version
+QueryGuard 0.4.0-m4
+
+== f7_lexical_tokens: PASS (exit 1, expected 1)
+$ echo "SELECT 12abc, \"x\" FROM students;" | ./queryguard --tokens
+LINE:COL  CATEGORY    TOKEN      LEXEME
+1:1       KEYWORD     SELECT     SELECT
+1:8       ERROR       LEX_ERROR  12abc
+1:13      DELIMITER   COMMA      ,
+1:15      ERROR       LEX_ERROR  "x"
+1:19      KEYWORD     FROM       FROM
+1:24      IDENTIFIER  IDENT      students
+1:32      DELIMITER   SEMICOLON  ;
+(7 tokens)
+
+error[LEXICAL] line 1, col 8: malformed number '12abc'
+  hint: identifiers must start with a letter or '_'
+error[LEXICAL] line 1, col 15: double-quoted text "x" is not supported
+  hint: use single quotes for string literals, e.g. 'Rahim'
+
+Summary: 1 statement (0 valid, 1 invalid), 2 errors, 0 warnings -> INVALID
+
+== f8_unsupported_join: PASS (exit 2, expected 2)
+$ echo "SELECT name FROM students JOIN courses;" | ./queryguard
+error[SYNTAX] line 1, col 27: unexpected identifier, expecting WHERE or ';'
+  hint: 'JOIN' is not part of QueryGuard's SQL subset (see README: supported SQL)
+
+Summary: 1 statement (0 valid, 1 invalid), 1 error, 0 warnings -> INVALID
+
+== f9_no_input_file: PASS (exit 4, expected 4)
+$ ./queryguard missing.sql
+error[USAGE]: cannot open file 'missing.sql'
+
+DEMO: 27/27 passed, 0 failed

@@ -1,0 +1,7 @@
+[stmt 1] line 1: UPDATE -> VALID
+    table   : students
+    set     : cgpa DECIMAL <- 3.9
+    where   : id = 7
+    checked : 1 comparison, all types compatible
+
+Summary: 1 statement (1 valid, 0 invalid), 0 errors, 0 warnings -> VALID

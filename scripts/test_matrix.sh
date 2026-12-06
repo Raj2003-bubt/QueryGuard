@@ -164,7 +164,8 @@ cli_rows() {
     echo "Edge cases inside the file tests above include: comments and line breaks between tokens"
     echo "(\`m3_01\`), \`''''\` and non-ASCII strings (\`m3_02\`), \`NOT NOT\` and \`!=\` (\`m3_03\`), warnings with exit 0"
     echo "(\`m3_04\`), missing \`;\` at end of input (\`m3_x04\`), keyword-prefixed identifiers (\`m3_s01\`),"
-    echo "keyword used as a table name (\`m3_x01\`), empty \`VALUES ()\` and \`()\` (\`m2_x03\`, \`m3_x03\`)."
+    echo "keyword used as a table name (\`m3_x01\`), empty \`VALUES ()\` and \`()\` (\`m2_x03\`, \`m3_x03\`),"
+    echo "a last statement without \`;\` after an error is still counted (\`m4_x01\`, \`m4_l01\`, regression tests of the M4 fix)."
 
     echo
     echo "## 7. Memory-safety tests"

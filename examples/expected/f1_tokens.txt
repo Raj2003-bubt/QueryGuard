@@ -1,0 +1,19 @@
+LINE:COL  CATEGORY    TOKEN      LEXEME
+1:1       KEYWORD     SELECT     SELECT
+1:8       IDENTIFIER  IDENT      name
+1:13      KEYWORD     FROM       FROM
+1:18      IDENTIFIER  IDENT      students
+1:27      KEYWORD     WHERE      WHERE
+1:33      IDENTIFIER  IDENT      cgpa
+1:38      OPERATOR    GE         >=
+1:41      DECIMAL     DEC_LIT    3.5
+1:44      DELIMITER   SEMICOLON  ;
+(9 tokens)
+
+[stmt 1] line 1: SELECT -> VALID
+    table   : students
+    columns : name TEXT
+    where   : cgpa >= 3.5
+    checked : 1 comparison, all types compatible
+
+Summary: 1 statement (1 valid, 0 invalid), 0 errors, 0 warnings -> VALID

@@ -4,10 +4,28 @@ Compiler Design Lab project: a compiler **front end** for a small SQL subset, bu
 **Flex** (lexical analysis), **Bison** (syntax analysis) and **C** (semantic analysis).
 It validates SQL against a predefined schema; it does **not** execute SQL or connect to a database.
 
-> Status: **Milestone M3** — SELECT, INSERT, UPDATE and DELETE with AST, schema/symbol table
-> and semantic checks; 155 regression tests, sanitizer- and coverage-checked.
-> Test report: `docs/TEST_REPORT.md`; every test: `docs/TEST_MATRIX.md`. Progress: `docs/PROGRESS.md`.
-> Requirement-to-evidence audit: `docs/COMPLIANCE.md`. Design: `docs/STAGE0_PLAN.md`.
+> Status: **Milestone M4** (final) — SELECT, INSERT, UPDATE and DELETE with AST, schema/symbol table
+> and semantic checks; 157 regression tests, sanitizer- and coverage-checked; demonstration and viva
+> material for all three members.
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | the compilation pipeline, module responsibilities, data structures, how errors travel |
+| [docs/LEXER_GUIDE.md](docs/LEXER_GUIDE.md) | Flex walkthrough: rules of `lexer.l`, 17 real tokenization examples |
+| [docs/PARSER_GUIDE.md](docs/PARSER_GUIDE.md) | Bison walkthrough: the grammar, precedence, conflicts, LALR(1) steps, error recovery |
+| [docs/SEMANTIC_ANALYSIS_GUIDE.md](docs/SEMANTIC_ANALYSIS_GUIDE.md) | AST, schema (symbol table), type rules, INSERT/UPDATE/DELETE/WHERE checks, diagnostics |
+| [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md) | every demo command with its real output, which module handles it, troubleshooting |
+| [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) | 3-minute, 8–10-minute and full technical demonstration scripts |
+| [docs/TEAM_ROLES.md](docs/TEAM_ROLES.md) | three-member responsibilities, speaking parts, cross-questions, integration |
+| [docs/VIVA_QUESTIONS.md](docs/VIVA_QUESTIONS.md) | 60 viva questions with answers + 15 strict follow-ups |
+| [docs/PRACTICE_EXERCISES.md](docs/PRACTICE_EXERCISES.md) | 12 practice exercises with answers; [docs/EXERCISES.md](docs/EXERCISES.md): code-change exercises |
+| [docs/TEST_REPORT.md](docs/TEST_REPORT.md), [docs/TEST_MATRIX.md](docs/TEST_MATRIX.md) | test report (M3 + M4 addendum) and every test with expected and actual result |
+| [docs/COMPLIANCE.md](docs/COMPLIANCE.md) | requirement-to-evidence audit against `docs/PROJECT GUIDELINES.pdf` |
+| [docs/PROGRESS.md](docs/PROGRESS.md) | milestone log with verified results; design: [docs/STAGE0_PLAN.md](docs/STAGE0_PLAN.md) |
+
+Demo inputs: `examples/demo_valid.sql`, `examples/demo_invalid.sql`.
 
 ## Build and run (Linux or WSL Ubuntu)
 
@@ -16,7 +34,8 @@ sudo apt-get install -y build-essential flex bison   # once
 make                    # flex + bison + gcc  ->  ./queryguard
 make test               # regression tests
 make asan               # same tests under AddressSanitizer + UBSan + LeakSanitizer
-bash scripts/verify.sh m3   # all of the above, with evidence logs in docs/evidence/
+bash scripts/verify.sh m4   # all of the above, with evidence logs in docs/evidence/
+bash scripts/demo_check.sh m4   # re-runs every demo command and compares it with examples/expected/
 make qa                 # each sanitizer alone, robustness inputs, gcov coverage (~15 min)
 make clean
 ```
@@ -130,9 +149,11 @@ src/diag.[ch]      uniform diagnostics; first error category = exit code
 src/frontend.h     interface between main.c and the generated scanner/parser
 src/main.c         command-line driver
 tests/             valid/ and invalid/ .sql cases (with expectations) + run_tests.sh
+examples/          demo_valid.sql, demo_invalid.sql; expected/ = recorded output of every demo command
 scripts/verify.sh  clean build + warnings/conflicts + tests + sanitizers, saves evidence
 scripts/qa.sh      each sanitizer alone, robustness inputs, gcov coverage, saves evidence
 scripts/test_matrix.sh      regenerates docs/TEST_MATRIX.md from a fresh run
 scripts/runner_selfcheck.sh proves the test runner catches wrong expectations
-docs/              plan, progress log, compliance audit, test report + matrix, exercises, evidence logs
+scripts/demo_check.sh       runs every demonstration command against the real executable
+docs/              guides, demo + viva material, plan, progress log, compliance audit, test report + matrix, evidence logs
 ```

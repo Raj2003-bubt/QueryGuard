@@ -288,3 +288,47 @@ Full QA run (all three stages): 15 min 26 s.
 
 ### Next (needs the user's approval): M4 — handover
 Grammar/token reference (`GRAMMAR.md`), 3–5 minute demo script, viva Q&A, final guideline audit.
+
+## M4 — Final lab demonstration and viva preparation (2026-12-07) — DONE, verified
+
+One compiler source file changed (`src/main.c`: a reporting defect, below, and version `0.4.0-m4`).
+Everything else in M4 is documentation, demonstration material and checking scripts.
+
+### What was added
+| Path | Purpose |
+|---|---|
+| `docs/ARCHITECTURE.md` | 10-step pipeline, diagrams, modules, functions and data structures, Flex/Bison integration, how errors travel |
+| `docs/LEXER_GUIDE.md`, `docs/PARSER_GUIDE.md`, `docs/SEMANTIC_ANALYSIS_GUIDE.md` | phase guides built from the real `lexer.l`, `parser.y`, `semantic.c`, with real `--tokens` / `--ast` / diagnostic output |
+| `docs/DEMO_GUIDE.md`, `docs/DEMO_SCRIPT.md` | 27 demo cases with command, real output, exit code and module; 3-minute, 8–10-minute and full technical demos; troubleshooting |
+| `examples/demo_valid.sql`, `examples/demo_invalid.sql`, `examples/expected/` | demo inputs and the 27 recorded outputs |
+| `docs/TEAM_ROLES.md` | three-member plan with placeholders (Member 1–3), blank contribution record |
+| `docs/VIVA_QUESTIONS.md` | 60 questions (20 basic, 25 intermediate, 15 advanced) + 15 follow-ups |
+| `docs/PRACTICE_EXERCISES.md` | 12 exercises (11 executable, 1 conceptual) with separate answers |
+| `scripts/demo_check.sh` | re-runs every demo case and compares output and exit code |
+| `scripts/doc_check.sh` | re-runs every `$` example in the M4 guides and checks relative links |
+| `tests/invalid/m4_x01_*`, `tests/invalid/m4_l01_*` | regression tests for the M4 fix |
+
+### Defect found and fixed
+An erroneous last statement without a closing `;` was not counted in the summary
+(`echo "SELECT * FROM students" | ./queryguard` → "0 statements (0 valid, 0 invalid), 1 error"). Exit code
+and message were already correct. `main()` now counts one more invalid statement when `yyparse()` gives up.
+The two new tests failed on the old binary (155/157) and pass after the fix (157/157).
+
+### Verified results (observed, WSL Ubuntu 24.04)
+| Check | Result | Evidence |
+|---|---|---|
+| `bash scripts/verify.sh m4` | build exit 0, **0 warnings, 0 conflicts**; `make test` **157/157**; `make asan` **157/157**, no sanitizer reports | `m4_build.log`, `m4_tests.log`, `m4_asan.log` |
+| `bash scripts/qa.sh m4 all` | sanitizers alone: 3 canaries detected, ASan/UBSan/LSan 157/157 each, 0 reports; robustness 27,564 runs, 0 failures (exit 4 = 16,882, 2 = 8,392, 1 = 1,639, 3 = 414, 0 = 237); coverage 7 of 7 verified, line figures unchanged from M3 | `m4_sanitizers.log`, `m4_robustness.log`, `m4_coverage.log` |
+| `bash scripts/demo_check.sh m4` | **27/27** demo cases match recorded output and exit code | `m4_demo.log` |
+| `bash scripts/doc_check.sh m4` | 52 examples matched, 36 links, 0 broken | `m4_docs.log` |
+| `bash scripts/test_matrix.sh m4` | 157 tests, 157 PASS | `docs/TEST_MATRIX.md` |
+| `bash scripts/runner_selfcheck.sh m4` | exactly the 4 planted mistakes reported | `m4_runner_selfcheck.log` |
+
+### Known limitations after M4
+- Compiler limitations unchanged (README "Not supported": no JOIN, ORDER BY, NULL, subqueries, …).
+- Testing limitations unchanged (`TEST_REPORT.md` §12, §15): one platform, no valgrind or fuzzer.
+- Member names and individual contributions are not recorded by Claude; the group fills in
+  `TEAM_ROLES.md` §6 and confirms the instructor's AI-assistance policy and topic uniqueness.
+
+### Next
+None. M4 is the last planned milestone; no further milestone or GUI is planned.

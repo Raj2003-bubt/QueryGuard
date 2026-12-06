@@ -1,0 +1,24 @@
+# m4 build log — 2026-12-07 01:16:34 +06
+# host: Linux 6.18.58.1-microsoft-standard-WSL2 x86_64
+flex 2.6.4
+bison (GNU Bison) 3.8.2
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+GNU Make 4.3
+
+$ make clean && make
+rm -rf build build-asan build-qa-* queryguard queryguard-asan tests/last_run.log
+mkdir -p build
+bison -Wall -d -v -o build/parser.tab.c src/parser.y
+gcc -Isrc -Ibuild -D_POSIX_C_SOURCE=200809L -std=c11 -O2 -g -Wall -Wextra -Wpedantic -Wshadow -Wstrict-prototypes -c -o build/main.o src/main.c
+gcc -Isrc -Ibuild -D_POSIX_C_SOURCE=200809L -std=c11 -O2 -g -Wall -Wextra -Wpedantic -Wshadow -Wstrict-prototypes -c -o build/diag.o src/diag.c
+gcc -Isrc -Ibuild -D_POSIX_C_SOURCE=200809L -std=c11 -O2 -g -Wall -Wextra -Wpedantic -Wshadow -Wstrict-prototypes -c -o build/ast.o src/ast.c
+gcc -Isrc -Ibuild -D_POSIX_C_SOURCE=200809L -std=c11 -O2 -g -Wall -Wextra -Wpedantic -Wshadow -Wstrict-prototypes -c -o build/schema.o src/schema.c
+gcc -Isrc -Ibuild -D_POSIX_C_SOURCE=200809L -std=c11 -O2 -g -Wall -Wextra -Wpedantic -Wshadow -Wstrict-prototypes -c -o build/semantic.o src/semantic.c
+gcc -Isrc -Ibuild -D_POSIX_C_SOURCE=200809L -std=c11 -O2 -g -Wall -Wextra -Wpedantic -Wshadow -Wstrict-prototypes -c -o build/parser.tab.o build/parser.tab.c
+flex -o build/lex.yy.c src/lexer.l
+gcc -Isrc -Ibuild -D_POSIX_C_SOURCE=200809L -std=c11 -O2 -g -Wall -Wextra -Wpedantic -Wshadow -Wstrict-prototypes -c -o build/lex.yy.o build/lex.yy.c
+gcc -std=c11 -O2 -g -Wall -Wextra -Wpedantic -Wshadow -Wstrict-prototypes  -o queryguard build/main.o build/diag.o build/ast.o build/schema.o build/semantic.o build/parser.tab.o build/lex.yy.o 
+make exit status: 0
+
+# compiler/bison warnings in build output: 0
+# conflict lines in build/parser.output:  0

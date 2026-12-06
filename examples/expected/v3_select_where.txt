@@ -1,0 +1,7 @@
+[stmt 1] line 1: SELECT -> VALID
+    table   : students
+    columns : name TEXT, dept TEXT
+    where   : (cgpa >= 3.5 AND dept = 'CSE')
+    checked : 2 comparisons, all types compatible
+
+Summary: 1 statement (1 valid, 0 invalid), 0 errors, 0 warnings -> VALID

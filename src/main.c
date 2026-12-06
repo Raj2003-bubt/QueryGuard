@@ -18,7 +18,7 @@
 #include "schema.h"
 #include "semantic.h"
 
-#define QG_VERSION "0.3.0-m2"
+#define QG_VERSION "0.4.0-m4"
 
 static int show_ast    = 0;   /* --ast  */
 static int valid_count = 0;   /* statements that passed every check */
@@ -124,7 +124,7 @@ int main(int argc, char **argv)
     FILE *in;
     char *source;
     size_t source_len = 0;
-    int i, statements;
+    int i, statements, unfinished;
 
     for (i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--tokens") == 0) {
@@ -181,11 +181,14 @@ int main(int argc, char **argv)
     /* Phases 1-3: the parser pulls tokens from the lexer on demand and hands
      * each complete statement to driver_handle_statement() for semantic checks. */
     lexer_begin(source, source_len);
-    yyparse();
+    unfinished = yyparse() != 0;
     lexer_end();
     free(source);
 
-    statements = parser_statement_count();
+    /* yyparse() gives up (non-zero) when error recovery reaches the end of the input
+     * (last statement had an error and no ';') or its stack overflows ("memory exhausted").
+     * Either way the grammar never counted that statement: count it as one more invalid one. */
+    statements = parser_statement_count() + unfinished;
     if (statements == 0 && diag_error_count() == 0)
         diag_error(DIAG_USAGE, 0, 0, "no SQL statements found in '%s'", path);
 

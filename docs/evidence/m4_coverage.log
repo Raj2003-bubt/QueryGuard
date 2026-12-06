@@ -1,0 +1,25 @@
+# m4 coverage (gcov, gcc --coverage, -O0) while running the full test suite — 2026-12-07 01:10:40 +06
+# gcov (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+test suite: RESULT: 157/157 passed, 0 failed   (full output: tests/last_run.log)
+fresh data files: 7 .gcda
+
+Per source file — lines: gcov summary record | recount of the .gcov file | check;
+branches taken at least once (gcov summary record):
+  src/ast.c        lines 95.83% of 288      | recount 95.83% of 288      | verified | branches 81.61% of 87
+  src/diag.c       lines 90.38% of 52       | recount 90.38% of 52       | verified | branches 70.00% of 20
+  src/lexer.l      lines 89.44% of 161      | recount 89.44% of 161      | verified | branches 72.06% of 68
+  src/main.c       lines 95.00% of 100      | recount 95.00% of 100      | verified | branches 93.94% of 66
+  src/parser.y     lines 100.00% of 64      | recount 100.00% of 64      | verified | branches 91.67% of 12
+  src/schema.c     lines 97.33% of 75       | recount 97.33% of 75       | verified | branches 90.00% of 60
+  src/semantic.c   lines 98.55% of 275      | recount 98.55% of 275      | verified | branches 95.14% of 185
+verified files: 7 of 7
+
+Generated code (informational, not written by hand):
+  build-qa-cov/lex.yy.c        lines 49.45% of 362      branches 42.79% of 215
+  build-qa-cov/parser.tab.c    lines 79.66% of 472      branches 68.84% of 292
+gcov grand total over every file above (incl. generated code): 82.48% of 1849
+
+Notes: lexer.l and parser.y figures cover the C code written in those files (rule actions
+and helper functions), mapped back by #line. Line coverage = lines run at least once by the
+test suite; it does not prove that every behaviour of those lines was checked.
+coverage overall: PASS

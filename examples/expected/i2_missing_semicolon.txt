@@ -1,0 +1,3 @@
+error[SYNTAX] line 2, col 1: unexpected end of file, expecting WHERE or ';'
+
+Summary: 1 statement (0 valid, 1 invalid), 1 error, 0 warnings -> INVALID

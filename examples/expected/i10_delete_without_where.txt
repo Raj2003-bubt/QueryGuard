@@ -1,0 +1,7 @@
+warning line 1, col 1: DELETE without WHERE affects every row of table 'enrollments'
+  hint: add a WHERE condition to limit which rows are deleted
+[stmt 1] line 1: DELETE -> VALID
+    table   : enrollments
+    where   : (none) - every row is affected
+
+Summary: 1 statement (1 valid, 0 invalid), 0 errors, 1 warning -> VALID

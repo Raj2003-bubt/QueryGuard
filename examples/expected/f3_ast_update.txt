@@ -1,0 +1,20 @@
+AST of statement 1:
+UPDATE  (1:1)
++-- table: students  (1:8)
++-- set:
+|   +-- ASSIGN cgpa  (1:21)
+|   |   `-- DECIMAL 3.9  (1:28)
+|   `-- ASSIGN dept  (1:33)
+|       `-- STRING 'EEE'  (1:40)
+`-- where:
+    `-- COMPARE =  (1:55)
+        +-- COLUMN id  (1:52)
+        `-- INTEGER 7  (1:57)
+
+[stmt 1] line 1: UPDATE -> VALID
+    table   : students
+    set     : cgpa DECIMAL <- 3.9, dept TEXT <- 'EEE'
+    where   : id = 7
+    checked : 1 comparison, all types compatible
+
+Summary: 1 statement (1 valid, 0 invalid), 0 errors, 0 warnings -> VALID

@@ -1,0 +1,24 @@
+# m4 sanitizer runs — 2026-12-07 00:56:33 +06
+# host: Linux 6.18.58.1-microsoft-standard-WSL2 x86_64; gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+
+canary asan: detected ('heap-buffer-overflow', exit 99) -> sanitizer is active
+canary ubsan: detected ('signed integer overflow', exit 99) -> sanitizer is active
+canary lsan: detected ('detected memory leaks', exit 99) -> sanitizer is active
+
+== AddressSanitizer (+ LeakSanitizer at exit)
+   build flags: -fsanitize=address
+   linked runtime: libasan.so.8 libasan.so.8 
+   RESULT: 157/157 passed, 0 failed   (full output: tests/last_run.log)
+   sanitizer reports in full output: 0
+== UndefinedBehaviorSanitizer (stop on first finding)
+   build flags: -fsanitize=undefined -fno-sanitize-recover=all
+   linked runtime: libubsan.so.1 libubsan.so.1 
+   RESULT: 157/157 passed, 0 failed   (full output: tests/last_run.log)
+   sanitizer reports in full output: 0
+== LeakSanitizer (standalone)
+   build flags: -fsanitize=leak
+   linked runtime: liblsan.so.0 liblsan.so.0 
+   RESULT: 157/157 passed, 0 failed   (full output: tests/last_run.log)
+   sanitizer reports in full output: 0
+
+sanitizers overall: PASS

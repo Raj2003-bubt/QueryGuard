@@ -1,0 +1,31 @@
+error[LEXICAL] line 7, col 42: invalid character '&'
+error[SYNTAX] line 10, col 18: unexpected WHERE, expecting identifier
+error[SEMANTIC] line 13, col 15: unknown table 'student'
+  hint: did you mean 'students'?
+[stmt 3] line 13: SELECT -> INVALID (1 semantic error)
+error[SEMANTIC] line 16, col 14: unknown column 'gpa' in table 'students'
+  hint: did you mean 'cgpa'?
+[stmt 4] line 16: SELECT -> INVALID (1 semantic error)
+error[SEMANTIC] line 19, col 38: type mismatch: cannot compare column 'dept' (TEXT) with INTEGER literal 3
+  hint: INTEGER/DECIMAL compare with numbers (no quotes); TEXT compares with 'quoted strings'
+[stmt 5] line 19: SELECT -> INVALID (1 semantic error)
+error[SEMANTIC] line 22, col 21: INSERT has 2 values but 3 target columns
+  hint: without a column list, VALUES must give all 3 columns of 'courses' in order: id, title, credits
+[stmt 6] line 22: INSERT -> INVALID (1 semantic error)
+error[SEMANTIC] line 25, col 41: type mismatch: cannot store string literal '7' in column 'id' (INTEGER)
+  hint: INTEGER columns take whole numbers without quotes, e.g. 20
+[stmt 7] line 25: INSERT -> INVALID (1 semantic error)
+warning line 28, col 1: UPDATE without WHERE affects every row of table 'students'
+  hint: add a WHERE condition to limit which rows are changed
+[stmt 8] line 28: UPDATE -> VALID
+    table   : students
+    set     : cgpa DECIMAL <- 4.0
+    where   : (none) - every row is affected
+warning line 31, col 1: DELETE without WHERE affects every row of table 'enrollments'
+  hint: add a WHERE condition to limit which rows are deleted
+[stmt 9] line 31: DELETE -> VALID
+    table   : enrollments
+    where   : (none) - every row is affected
+error[SYNTAX] line 35, col 1: unexpected end of file, expecting WHERE or ';'
+
+Summary: 10 statements (2 valid, 8 invalid), 8 errors, 2 warnings -> INVALID
